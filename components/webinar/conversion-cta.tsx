@@ -10,6 +10,8 @@ type ConversionCtaProps = {
 }
 
 export function ConversionCta({ cta }: ConversionCtaProps) {
+  const isExternal = /^https?:\/\//.test(cta.href)
+
   function handleClick() {
     trackWebinarEvent('cta_clicked')
     void recordEngagement('cta_clicked')
@@ -27,6 +29,8 @@ export function ConversionCta({ cta }: ConversionCtaProps) {
       <Link
         href={cta.href}
         onClick={handleClick}
+        target={isExternal ? '_blank' : undefined}
+        rel={isExternal ? 'noopener noreferrer' : undefined}
         className="inline-flex h-11 items-center justify-center rounded-lg bg-violet-600 px-5 font-semibold text-white transition-colors hover:bg-violet-500 focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:outline-none"
       >
         {cta.buttonLabel}

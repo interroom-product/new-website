@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { CookiePreferencesButton } from '@/components/cookie-consent/cookie-preferences-button'
 
 export function WebinarFooter() {
   return (
@@ -12,6 +13,7 @@ export function WebinarFooter() {
           <Link href="/terms-conditions" className="underline-offset-4 hover:text-white hover:underline">
             Terms &amp; Conditions
           </Link>
+          <CookiePreferencesButton className="underline-offset-4 hover:text-white hover:underline" />
         </nav>
       </div>
     </footer>

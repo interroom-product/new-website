@@ -93,10 +93,11 @@ export const webinarConfig: WebinarConfig = {
     title: 'Founder of InterRoom',
     headshotSrc: '/images/webinar/ash-sheikh.jpg',
     headshotAlt: 'Ash Sheikh, Founder of InterRoom',
-    biography: '[Placeholder: short founder biography to be provided.]',
+    biography:
+      'Ash Sheikh is the founder of InterRoom and a tech industry veteran with over 10 years of experience, including operator roles at Opendoor and other venture-backed companies. Drawing on his experience as both a hiring manager and candidate, he has helped over 280 professionals land career-changing opportunities through a smarter, more strategic approach to the job search.',
   },
   video: {
-    muxPlaybackId: 'REPLACE_WITH_MUX_PLAYBACK_ID',
+    muxPlaybackId: 'buNHVvXEibRUAqg1010101OWZC6q02fP02YG01hS2TOyLiejo',
   },
   polls: [
     {
@@ -135,8 +136,8 @@ export const webinarConfig: WebinarConfig = {
     headline: 'Ready to Accelerate Your Job Search?',
     description:
       'Take the next step toward landing your next high-value role. Discover how InterRoom can help you strengthen your positioning, navigate your job search, and prepare for your next opportunity.',
-    buttonLabel: 'Explore InterRoom',
-    href: '/services',
+    buttonLabel: 'Book an Intro Call',
+    href: 'https://calendly.com/ash-rjc/intro-call-with-ash',
   },
 }
 

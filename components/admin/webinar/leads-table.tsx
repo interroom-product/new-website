@@ -140,6 +140,6 @@ function yesNo(value: boolean) {
 
 function escapeCsvValue(value: string) {
   // Prefixing formula characters stops spreadsheet apps from running user-entered text as formulas.
-  const safeValue = /^[=+\-@]/.test(value) ? `'${value}` : value
+  const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
   return `"${safeValue.replace(/"/g, '""')}"`
 }
