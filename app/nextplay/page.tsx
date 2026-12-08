@@ -10,7 +10,7 @@ import { WebinarHeader } from '@/components/webinar/webinar-header'
 import { pickUtmParams } from '@/lib/webinar/utm'
 
 export const metadata: Metadata = {
-  title: `${webinarConfig.title} | Free Masterclass`,
+    title: { absolute: `${webinarConfig.title} | Free Masterclass | InterRoom` },
   description: webinarConfig.landing.description,
 }
 
