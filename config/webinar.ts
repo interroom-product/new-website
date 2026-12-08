@@ -91,7 +91,7 @@ export const webinarConfig: WebinarConfig = {
   presenter: {
     name: 'Ash Sheikh',
     title: 'Founder of InterRoom',
-    headshotSrc: null,
+    headshotSrc: '/images/webinar/ash-sheikh.jpg',
     headshotAlt: 'Ash Sheikh, Founder of InterRoom',
     biography: '[Placeholder: short founder biography to be provided.]',
   },
