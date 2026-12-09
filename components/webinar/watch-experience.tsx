@@ -1,0 +1,50 @@
+'use client'
+
+import { useRef, useState } from 'react'
+import { ConversionCta } from '@/components/webinar/conversion-cta'
+import { PollCard } from '@/components/webinar/poll-card'
+import { VideoPlayer } from '@/components/webinar/video-player'
+import { webinarConfig } from '@/config/webinar'
+import { recordEngagement } from '@/lib/webinar/engagement'
+import { trackWebinarEvent } from '@/lib/webinar/tracking'
+
+export function WatchExperience() {
+  // The furthest reached second keeps polls and the CTA visible after a viewer seeks backward.
+  const [furthestSecond, setFurthestSecond] = useState(0)
+  const hasStartedRef = useRef(false)
+  const hasCompletedRef = useRef(false)
+
+  function handlePlay() {
+    if (hasStartedRef.current) return
+    hasStartedRef.current = true
+    trackWebinarEvent('webinar_started')
+    void recordEngagement('started')
+  }
+
+  function handleEnded() {
+    if (hasCompletedRef.current) return
+    hasCompletedRef.current = true
+    trackWebinarEvent('webinar_completed')
+    void recordEngagement('completed')
+  }
+
+  function handleTimeUpdate(seconds: number) {
+    const wholeSeconds = Math.floor(seconds)
+    setFurthestSecond((previous) => (wholeSeconds > previous ? wholeSeconds : previous))
+  }
+
+  const visiblePolls = webinarConfig.polls.filter((poll) => furthestSecond >= poll.showAtSeconds)
+  const isCtaVisible = furthestSecond >= webinarConfig.cta.showAtSeconds
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <VideoPlayer onPlay={handlePlay} onEnded={handleEnded} onTimeUpdate={handleTimeUpdate} />
+      <aside aria-label="Interactive content" className="flex flex-col gap-6">
+        {visiblePolls.map((poll) => (
+          <PollCard key={poll.id} poll={poll} />
+        ))}
+        {isCtaVisible && <ConversionCta cta={webinarConfig.cta} />}
+      </aside>
+    </div>
+  )
+}

@@ -1,5 +1,6 @@
 import Link from "next/link"
 import Image from "next/image"
+import { CookiePreferencesButton } from "@/components/cookie-consent/cookie-preferences-button"
 
 export default function Footer() {
   return (
@@ -74,6 +75,9 @@ export default function Footer() {
                 <Link href="/terms-conditions" className="text-slate-400 hover:text-white transition-colors">
                   Terms & Conditions
                 </Link>
+              </li>
+              <li>
+                <CookiePreferencesButton className="text-slate-400 hover:text-white transition-colors" />
               </li>
             </ul>
           </div>

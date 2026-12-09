@@ -1,0 +1,89 @@
+import type { Metadata } from 'next'
+import Image from 'next/image'
+import { webinarConfig } from '@/config/webinar'
+import { AdminSignInForm } from '@/components/admin/webinar/admin-sign-in-form'
+import { LeadsTable } from '@/components/admin/webinar/leads-table'
+import { MetricCard } from '@/components/admin/webinar/metric-card'
+import { PollResults } from '@/components/admin/webinar/poll-results'
+import { SignOutButton } from '@/components/admin/webinar/sign-out-button'
+import { getWebinarAdminData, isWebinarAdmin } from '@/lib/webinar/admin-data'
+import { createClient } from '@/lib/supabase/server'
+
+export const metadata: Metadata = {
+  title: 'Webinar Admin',
+  robots: { index: false, follow: false },
+}
+
+export default async function AdminWebinarPage() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user?.email) {
+    return (
+      <AdminShell>
+        <AdminSignInForm />
+      </AdminShell>
+    )
+  }
+
+  if (!(await isWebinarAdmin(user.email))) {
+    return (
+      <AdminShell>
+        <section className="mx-auto flex max-w-md flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <h1 className="text-2xl font-semibold text-slate-900">Access not granted</h1>
+          <p className="text-slate-600">This account does not have access to the webinar dashboard.</p>
+          <div className="mx-auto">
+            <SignOutButton />
+          </div>
+        </section>
+      </AdminShell>
+    )
+  }
+
+  const { leads, pollResponses, polls, summary } = await getWebinarAdminData()
+
+  return (
+    <AdminShell>
+      <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Webinar dashboard</h1>
+            <p className="mt-1 text-slate-600">{webinarConfig.title}</p>
+          </div>
+          <SignOutButton />
+        </div>
+
+        <section aria-labelledby="metrics-heading" className="flex flex-col gap-4">
+          <h2 id="metrics-heading" className="sr-only">
+            Summary
+          </h2>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <MetricCard label="Total registrations" value={summary.registrations} />
+            <MetricCard label="Total webinar viewers" value={summary.viewers} />
+            <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
+            <MetricCard label="Total CTA clicks" value={summary.ctaClicks} />
+          </div>
+        </section>
+
+        <LeadsTable leads={leads} />
+        <PollResults polls={polls} responses={pollResponses} />
+      </div>
+    </AdminShell>
+  )
+}
+
+function AdminShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 md:px-8">
+          <Image src="/interroom-logo.png" alt="InterRoom" width={140} height={36} className="h-7 w-auto" />
+          <span className="text-sm font-medium text-slate-500">Private admin</span>
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8">{children}</main>
+    </div>
+  )
+}
