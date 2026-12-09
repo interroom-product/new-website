@@ -13,6 +13,7 @@ export type WebinarLead = {
   startedWebinar: boolean
   completedWebinar: boolean
   clickedCta: boolean
+  pollAnswers: string
 }
 
 export type WebinarPollResponse = {
@@ -27,6 +28,7 @@ export type WebinarPollResponse = {
 export type WebinarAdminSummary = {
   registrations: number
   viewers: number
+  completions: number
   pollRespondents: number
   ctaClicks: number
 }
@@ -76,12 +78,21 @@ export async function getWebinarAdminData() {
         'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, webinar_started_at, webinar_completed_at, cta_clicked_at',
       )
       .order('created_at', { ascending: false }),
-    supabase.from('webinar_poll_responses').select('lead_id, poll_id, selected_answer, created_at'),
+    supabase
+      .from('webinar_poll_responses')
+      .select('lead_id, poll_id, selected_answer, created_at')
+      .order('created_at', { ascending: true }),
   ])
 
   if (leadsResult.error || pollsResult.error) {
     console.error('[webinar] admin data load failed', leadsResult.error?.code, pollsResult.error?.code)
     throw new Error('Unable to load webinar data.')
+  }
+
+  const pollRows = (pollsResult.data ?? []) as PollRow[]
+  const answersByLeadId = new Map<string, string[]>()
+  for (const row of pollRows) {
+    answersByLeadId.set(row.lead_id, [...(answersByLeadId.get(row.lead_id) ?? []), row.selected_answer])
   }
 
   const leads: WebinarLead[] = ((leadsResult.data ?? []) as LeadRow[]).map((row) => ({
@@ -96,11 +107,12 @@ export async function getWebinarAdminData() {
     startedWebinar: row.webinar_started_at !== null,
     completedWebinar: row.webinar_completed_at !== null,
     clickedCta: row.cta_clicked_at !== null,
+    pollAnswers: (answersByLeadId.get(row.id) ?? []).join('; '),
   }))
 
   const leadById = new Map(leads.map((lead) => [lead.id, lead]))
 
-  const pollResponses: WebinarPollResponse[] = ((pollsResult.data ?? []) as PollRow[]).flatMap((row) => {
+  const pollResponses: WebinarPollResponse[] = pollRows.flatMap((row) => {
     const lead = leadById.get(row.lead_id)
     if (!lead) return []
     return [
@@ -118,6 +130,7 @@ export async function getWebinarAdminData() {
   const summary: WebinarAdminSummary = {
     registrations: leads.length,
     viewers: leads.filter((lead) => lead.startedWebinar).length,
+    completions: leads.filter((lead) => lead.completedWebinar).length,
     pollRespondents: new Set(pollResponses.map((response) => response.leadId)).size,
     ctaClicks: leads.filter((lead) => lead.clickedCta).length,
   }
