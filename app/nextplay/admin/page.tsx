@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default async function AdminWebinarPage() {
+export default async function NextPlayAdminPage() {
   const supabaseConfig = {
     supabaseUrl: process.env.NEXTPLAY_SUPABASE_URL!,
     supabaseAnonKey: process.env.NEXTPLAY_SUPABASE_ANON_KEY!,
@@ -63,11 +63,12 @@ export default async function AdminWebinarPage() {
           <h2 id="metrics-heading" className="sr-only">
             Summary
           </h2>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
             <MetricCard label="Total registrations" value={summary.registrations} />
             <MetricCard label="Total webinar viewers" value={summary.viewers} />
-            <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
+            <MetricCard label="Total webinar completions" value={summary.completions} />
             <MetricCard label="Total CTA clicks" value={summary.ctaClicks} />
+            <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
           </div>
         </section>
 

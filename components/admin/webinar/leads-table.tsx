@@ -7,6 +7,20 @@ type LeadsTableProps = {
   leads: WebinarLead[]
 }
 
+type LeadFilter = {
+  value: string
+  label: string
+  matches: (lead: WebinarLead) => boolean
+}
+
+const leadFilters: LeadFilter[] = [
+  { value: 'all', label: 'All registrations', matches: () => true },
+  { value: 'started', label: 'Started webinar', matches: (lead) => lead.startedWebinar },
+  { value: 'completed', label: 'Completed webinar', matches: (lead) => lead.completedWebinar },
+  { value: 'clicked', label: 'Clicked CTA', matches: (lead) => lead.clickedCta },
+  { value: 'consent', label: 'Marketing consent', matches: (lead) => lead.marketingConsent },
+]
+
 const csvHeaders = [
   'First name',
   'Last name',
@@ -18,20 +32,23 @@ const csvHeaders = [
   'Completed webinar',
   'Clicked CTA',
   'Marketing consent',
+  'Poll answers',
 ]
 
 export function LeadsTable({ leads }: LeadsTableProps) {
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<LeadFilter>(leadFilters[0])
 
   const visibleLeads = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
-    if (!normalizedQuery) return leads
-    return leads.filter((lead) =>
-      [lead.firstName, lead.lastName, lead.email, lead.source, lead.campaign].some((value) =>
+    return leads.filter((lead) => {
+      if (!filter.matches(lead)) return false
+      if (!normalizedQuery) return true
+      return [lead.firstName, lead.lastName, lead.email, lead.source, lead.campaign].some((value) =>
         value.toLowerCase().includes(normalizedQuery),
-      ),
-    )
-  }, [leads, query])
+      )
+    })
+  }, [leads, query, filter])
 
   function exportCsv() {
     const rows = visibleLeads.map((lead) => [
@@ -45,6 +62,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       yesNo(lead.completedWebinar),
       yesNo(lead.clickedCta),
       yesNo(lead.marketingConsent),
+      lead.pollAnswers,
     ])
     const csv = [csvHeaders, ...rows].map((row) => row.map(escapeCsvValue).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -57,7 +75,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
 
   return (
     <section aria-labelledby="leads-heading" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 id="leads-heading" className="text-xl font-semibold text-slate-900">
           Registrations
         </h2>
@@ -73,6 +91,24 @@ export function LeadsTable({ leads }: LeadsTableProps) {
             placeholder="Search name, email, source"
             className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 md:w-72 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:outline-none"
           />
+          <label className="sr-only" htmlFor="lead-filter">
+            Filter registrations
+          </label>
+          <select
+            id="lead-filter"
+            value={filter.value}
+            onChange={(event) => {
+              const next = leadFilters.find((option) => option.value === event.target.value)
+              if (next) setFilter(next)
+            }}
+            className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:outline-none"
+          >
+            {leadFilters.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={exportCsv}
@@ -89,7 +125,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[960px] text-left text-sm">
+        <table className="w-full min-w-[1180px] text-left text-sm">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">First name</th>
@@ -102,13 +138,14 @@ export function LeadsTable({ leads }: LeadsTableProps) {
               <th scope="col" className="px-4 py-3 font-semibold">Completed</th>
               <th scope="col" className="px-4 py-3 font-semibold">Clicked CTA</th>
               <th scope="col" className="px-4 py-3 font-semibold">Consent</th>
+              <th scope="col" className="px-4 py-3 font-semibold">Poll answers</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visibleLeads.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
-                  No registrations match your search.
+                <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
+                  No registrations match your search or filter.
                 </td>
               </tr>
             ) : (
@@ -124,6 +161,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
                   <td className="px-4 py-3">{yesNo(lead.completedWebinar)}</td>
                   <td className="px-4 py-3">{yesNo(lead.clickedCta)}</td>
                   <td className="px-4 py-3">{yesNo(lead.marketingConsent)}</td>
+                  <td className="px-4 py-3">{lead.pollAnswers || '—'}</td>
                 </tr>
               ))
             )}
