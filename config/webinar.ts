@@ -128,11 +128,11 @@ export const webinarConfig: WebinarConfig = {
       id: 'target-compensation',
       question: 'What annual compensation are you targeting in your next role?',
       options: ['Under $100K', '$100K to $149K', '$150K to $199K', '$200K to $249K', '$250K+'],
-      showAtSeconds: 2400,
+      showAtSeconds: 1800,
     },
   ],
   cta: {
-    showAtSeconds: 2700,
+    showAtSeconds: 1980,
     headline: 'Ready to Accelerate Your Job Search?',
     description:
       'Take the next step toward landing your next high-value role. Discover how InterRoom can help you strengthen your positioning, navigate your job search, and prepare for your next opportunity.',
