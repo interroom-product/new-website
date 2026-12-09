@@ -2,15 +2,15 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, type SupabaseBrowserConfig } from '@/lib/supabase/client'
 
-export function SignOutButton() {
+export function SignOutButton({ supabaseUrl, supabaseAnonKey }: SupabaseBrowserConfig) {
   const router = useRouter()
   const [isSigningOut, setIsSigningOut] = useState(false)
 
   async function handleSignOut() {
     setIsSigningOut(true)
-    await createClient().auth.signOut()
+    await createClient({ supabaseUrl, supabaseAnonKey }).auth.signOut()
     router.refresh()
   }
 

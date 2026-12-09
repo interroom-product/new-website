@@ -2,11 +2,11 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, type SupabaseBrowserConfig } from '@/lib/supabase/client'
 
 type Mode = 'sign-in' | 'sign-up'
 
-export function AdminSignInForm() {
+export function AdminSignInForm({ supabaseUrl, supabaseAnonKey }: SupabaseBrowserConfig) {
   const router = useRouter()
   const [mode, setMode] = useState<Mode>('sign-in')
   const [status, setStatus] = useState<'idle' | 'submitting' | 'error' | 'confirm'>('idle')
@@ -17,7 +17,7 @@ export function AdminSignInForm() {
     const form = new FormData(event.currentTarget)
     const email = String(form.get('email') ?? '').trim()
     const password = String(form.get('password') ?? '')
-    const supabase = createClient()
+    const supabase = createClient({ supabaseUrl, supabaseAnonKey })
 
     setStatus('submitting')
     setMessage('')

@@ -15,6 +15,10 @@ export const metadata: Metadata = {
 }
 
 export default async function AdminWebinarPage() {
+  const supabaseConfig = {
+    supabaseUrl: process.env.NEXTPLAY_SUPABASE_URL!,
+    supabaseAnonKey: process.env.NEXTPLAY_SUPABASE_ANON_KEY!,
+  }
   const supabase = await createClient()
   const {
     data: { user },
@@ -23,7 +27,7 @@ export default async function AdminWebinarPage() {
   if (!user?.email) {
     return (
       <AdminShell>
-        <AdminSignInForm />
+        <AdminSignInForm {...supabaseConfig} />
       </AdminShell>
     )
   }
@@ -35,7 +39,7 @@ export default async function AdminWebinarPage() {
           <h1 className="text-2xl font-semibold text-slate-900">Access not granted</h1>
           <p className="text-slate-600">This account does not have access to the webinar dashboard.</p>
           <div className="mx-auto">
-            <SignOutButton />
+            <SignOutButton {...supabaseConfig} />
           </div>
         </section>
       </AdminShell>
@@ -52,7 +56,7 @@ export default async function AdminWebinarPage() {
             <h1 className="text-3xl font-bold tracking-tight text-slate-900">Webinar dashboard</h1>
             <p className="mt-1 text-slate-600">{webinarConfig.title}</p>
           </div>
-          <SignOutButton />
+          <SignOutButton {...supabaseConfig} />
         </div>
 
         <section aria-labelledby="metrics-heading" className="flex flex-col gap-4">

@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js'
  * admin dashboard. Never import this from a client component.
  */
 export function createServiceClient() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  return createClient(process.env.NEXTPLAY_SUPABASE_URL!, process.env.NEXTPLAY_SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 }

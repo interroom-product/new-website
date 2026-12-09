@@ -1,10 +1,10 @@
 import { createBrowserClient } from '@supabase/ssr'
 
-let browserClient: ReturnType<typeof createBrowserClient> | undefined
+export type SupabaseBrowserConfig = {
+  supabaseUrl: string
+  supabaseAnonKey: string
+}
 
-export function createClient() {
-  if (!browserClient) {
-    browserClient = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
-  }
-  return browserClient
+export function createClient({ supabaseUrl, supabaseAnonKey }: SupabaseBrowserConfig) {
+  return createBrowserClient(supabaseUrl, supabaseAnonKey)
 }
