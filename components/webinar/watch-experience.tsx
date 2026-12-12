@@ -52,7 +52,10 @@ export function WatchExperience({ scheduledStartMs, serverNowMs }: WatchExperien
         scheduledStartMs={scheduledStartMs}
         serverNowMs={serverNowMs}
       />
-      <aside aria-label="Interactive content" className="flex flex-col gap-6">
+      <aside
+        aria-label="Interactive content"
+        className="sticky bottom-0 z-10 flex flex-col gap-6 bg-background/95 py-3 backdrop-blur lg:static lg:bg-transparent lg:py-0 lg:backdrop-blur-none"
+      >
         {isCtaVisible ? (
           <ConversionCta cta={webinarConfig.cta} />
         ) : (
