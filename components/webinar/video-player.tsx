@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
-import MuxPlayer from '@mux/mux-player-react'
+import MuxPlayer, { type MuxCSSProperties } from '@mux/mux-player-react'
 import { hasMuxPlaybackId, webinarConfig } from '@/config/webinar'
 
 const SYNC_TOLERANCE_SECONDS = 2
@@ -94,10 +94,20 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
         metadataVideoTitle={webinarConfig.title}
         streamType="on-demand"
         accentColor="#8b5cf6"
-        className="webinar-mux-player h-full w-full"
+        className="h-full w-full"
         nohotkeys
         playbackRates={[1]}
         disablePictureInPicture
+        style={{
+          '--center-controls': 'none',
+          '--play-button': 'none',
+          '--seek-backward-button': 'none',
+          '--seek-forward-button': 'none',
+          '--pip-button': 'none',
+          '--playback-rate-button': 'none',
+          '--rendition-menu-button': 'none',
+          '--time-range': 'none',
+        } satisfies MuxCSSProperties}
         onPlay={onPlay}
         onEnded={onEnded}
         onTimeUpdate={(event) => onTimeUpdate((event.target as unknown as { currentTime: number }).currentTime)}
@@ -112,17 +122,6 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
       >
         <div className="h-full bg-violet-400" style={{ width: `${duration ? Math.min(100, (playbackTime / duration) * 100) : 0}%` }} />
       </div>
-      <style jsx global>{`
-        .webinar-mux-player::part(media-play-button),
-        .webinar-mux-player::part(media-seek-backward-button),
-        .webinar-mux-player::part(media-seek-forward-button),
-        .webinar-mux-player::part(media-playback-rate-button),
-        .webinar-mux-player::part(media-pip-button),
-        .webinar-mux-player::part(media-settings-menu),
-        .webinar-mux-player::part(media-time-range) {
-          display: none;
-        }
-      `}</style>
       {needsJoin && (
         <button
           type="button"
