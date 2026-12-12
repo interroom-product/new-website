@@ -14,13 +14,13 @@ export function PresenterSection() {
               alt={presenter.headshotAlt}
               width={280}
               height={280}
-              className="size-56 rounded-2xl object-cover md:size-70"
+              className="size-56 rounded-2xl object-cover md:size-[280px]"
             />
           ) : (
             <div
               role="img"
               aria-label="Headshot placeholder for Ash Sheikh"
-              className="flex size-56 items-center justify-center rounded-2xl border border-dashed border-violet-400/50 bg-violet-500/10 text-center text-sm text-violet-200 md:size-70"
+              className="flex size-56 items-center justify-center rounded-2xl border border-dashed border-violet-400/50 bg-violet-500/10 text-center text-sm text-violet-200 md:size-[280px]"
             >
               Headshot placeholder
             </div>
