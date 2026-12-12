@@ -1,7 +1,13 @@
+import type { Metadata } from 'next'
 import Script from 'next/script'
 import { ConsentGate } from '@/components/cookie-consent/consent-gate'
 
 const META_PIXEL_ID = '3109210089419448'
+
+export const metadata: Metadata = {
+  title: { default: 'Free Masterclass', template: '%s | InterRoom' },
+  description: 'Free InterRoom masterclass on positioning yourself for high-value roles.',
+}
 
 export default function NextPlayLayout({ children }: { children: React.ReactNode }) {
   return (
