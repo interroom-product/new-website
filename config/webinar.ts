@@ -75,7 +75,7 @@ export const webinarConfig: WebinarConfig = {
     minimumLeadMinutes: 1,
     maxDaysAhead: 7,
   },
-  watchEyebrow: 'Free On-Demand Masterclass',
+  watchEyebrow: 'Free Webinar Masterclass',
   landing: {
     eyebrow: 'Free 1-hour webinar',
     headline: 'Accelerate Your Job Search',
@@ -85,10 +85,9 @@ export const webinarConfig: WebinarConfig = {
     description:
       'Join Ash Sheikh, Founder of InterRoom, for a free 60-minute masterclass on how to strategically position yourself, identify high-value career opportunities, and land more interviews.',
     formHeadline: 'Reserve Your Free Access',
-    formDescription:
-      'Choose a session time, then enter your details. This is a scheduled, prerecorded webinar presentation.',
+    formDescription: 'Select your preferred webinar time and reserve your free spot.',
     formSubmitLabel: 'Reserve My Free Spot',
-    formMicrocopy: '100% free · Instant access · Watch at your own pace',
+    formMicrocopy: '100% free · Recorded masterclass · Scheduled sessions',
     marketingConsentLabel: 'Email me career tips and InterRoom updates (optional)',
   },
   learningOutcomes: [

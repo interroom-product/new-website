@@ -19,24 +19,31 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
   const playerRef = useRef<ComponentRef<typeof MuxPlayer>>(null)
   const [clockOffsetMs] = useState(() => serverNowMs - Date.now())
   const [needsJoin, setNeedsJoin] = useState(false)
+  const [playbackTime, setPlaybackTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const lastAllowedTimeRef = useRef(0)
 
   useEffect(() => {
     const player = playerRef.current
-    if (!player || scheduledStartMs === null) return
+    if (!player) return
 
-    // Only the scheduled live position is playable, so late arrivals and refreshes resume where the session is.
-    const livePositionSeconds = () => Math.max(0, (Date.now() + clockOffsetMs - scheduledStartMs) / 1000)
+    // Scheduled sessions stay aligned to the session clock, including late arrivals and refreshes.
+    const livePositionSeconds = () =>
+      scheduledStartMs === null ? lastAllowedTimeRef.current : Math.max(0, (Date.now() + clockOffsetMs - scheduledStartMs) / 1000)
     const alignToLivePosition = () => {
       const expected = livePositionSeconds()
       if (Math.abs(player.currentTime - expected) > SYNC_TOLERANCE_SECONDS) player.currentTime = expected
     }
+    const preventSeeking = () => {
+      const expected = livePositionSeconds()
+      if (Math.abs(player.currentTime - expected) > SYNC_TOLERANCE_SECONDS) player.currentTime = expected
+    }
     const resumeAfterPause = () => {
-      if (!player.ended) void player.play().catch(() => undefined)
+      if (!player.ended) void player.play().catch(() => setNeedsJoin(true))
     }
     const lockPlaybackRate = () => {
       if (player.playbackRate !== 1) player.playbackRate = 1
     }
-
     const startPlayback = () => {
       alignToLivePosition()
       player.play().then(
@@ -46,13 +53,19 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
         },
       )
     }
+    const updateProgress = () => {
+      setPlaybackTime(player.currentTime)
+      if (scheduledStartMs === null) lastAllowedTimeRef.current = player.currentTime
+    }
 
     const listeners: [string, () => void][] = [
       ['loadedmetadata', startPlayback],
       ['play', alignToLivePosition],
-      ['seeking', alignToLivePosition],
+      ['seeking', preventSeeking],
       ['pause', resumeAfterPause],
       ['ratechange', lockPlaybackRate],
+      ['timeupdate', updateProgress],
+      ['durationchange', () => setDuration(player.duration || 0)],
     ]
     listeners.forEach(([eventName, handler]) => player.addEventListener(eventName, handler))
     return () => listeners.forEach(([eventName, handler]) => player.removeEventListener(eventName, handler))
@@ -81,11 +94,35 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
         metadataVideoTitle={webinarConfig.title}
         streamType="on-demand"
         accentColor="#8b5cf6"
-        className="h-full w-full"
+        className="webinar-mux-player h-full w-full"
+        nohotkeys
+        playbackRates={[1]}
+        disablePictureInPicture
         onPlay={onPlay}
         onEnded={onEnded}
         onTimeUpdate={(event) => onTimeUpdate((event.target as unknown as { currentTime: number }).currentTime)}
       />
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25"
+        role="progressbar"
+        aria-label="Webinar playback progress"
+        aria-valuemin={0}
+        aria-valuemax={Math.floor(duration)}
+        aria-valuenow={Math.floor(playbackTime)}
+      >
+        <div className="h-full bg-violet-400" style={{ width: `${duration ? Math.min(100, (playbackTime / duration) * 100) : 0}%` }} />
+      </div>
+      <style jsx global>{`
+        .webinar-mux-player::part(media-play-button),
+        .webinar-mux-player::part(media-seek-backward-button),
+        .webinar-mux-player::part(media-seek-forward-button),
+        .webinar-mux-player::part(media-playback-rate-button),
+        .webinar-mux-player::part(media-pip-button),
+        .webinar-mux-player::part(media-settings-menu),
+        .webinar-mux-player::part(media-time-range) {
+          display: none;
+        }
+      `}</style>
       {needsJoin && (
         <button
           type="button"

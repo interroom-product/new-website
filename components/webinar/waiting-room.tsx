@@ -60,8 +60,8 @@ export function WaitingRoom({ scheduledStartMs, serverNowMs }: WaitingRoomProps)
         {formatRemaining(remainingMs)}
       </p>
       <p className="leading-relaxed text-violet-200/85">
-        This is a scheduled, prerecorded webinar presentation. It will start automatically at this time. Keep this
-        page open, or return to it at the scheduled time.
+        You&apos;re all set! Your webinar will begin at the scheduled time. Keep this page open or return when your
+        session begins.
       </p>
     </section>
   )
