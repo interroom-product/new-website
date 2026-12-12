@@ -57,6 +57,17 @@ export const pollSubmissionSchema = z.object({
   answer: z.string().min(1).max(200),
 })
 
-export const engagementSchema = z.object({
+const watchProgressSchema = z.object({
+  event: z.literal('watch_progress'),
+  watchTimeSeconds: z.number().int().min(0).max(3600),
+  lastWatchedSecond: z.number().int().min(0).max(3600),
+})
+
+const engagementEventSchema = z.object({
   event: z.enum(['started', 'completed', 'cta_clicked']),
 })
+
+export const engagementSchema = z.discriminatedUnion('event', [
+  watchProgressSchema,
+  engagementEventSchema,
+])

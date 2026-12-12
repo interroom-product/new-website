@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { engagementSchema } from '@/lib/webinar/schemas'
 import { WEBINAR_SESSION_EXPIRED_MESSAGE, getWebinarLeadId } from '@/lib/webinar/session'
 
+const MAX_REQUEST_BYTES = 2_000
 const engagementColumns = {
   started: 'webinar_started_at',
   completed: 'webinar_completed_at',
@@ -10,6 +11,10 @@ const engagementColumns = {
 } as const
 
 export async function POST(request: Request) {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ error: 'Invalid event.' }, { status: 413 })
+  }
+
   const leadId = await getWebinarLeadId()
   if (!leadId) {
     return NextResponse.json({ error: WEBINAR_SESSION_EXPIRED_MESSAGE }, { status: 401 })
@@ -20,11 +25,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid event.' }, { status: 400 })
   }
 
+  const supabase = createServiceClient()
+  const deviceType = classifyDevice(request.headers.get('user-agent') ?? '')
+
+  if (parsed.data.event === 'watch_progress') {
+    const { watchTimeSeconds, lastWatchedSecond } = parsed.data
+    const { error } = await supabase
+      .from('webinar_leads')
+      .update({
+        watch_time_seconds: watchTimeSeconds,
+        last_watched_second: lastWatchedSecond,
+        device_type: deviceType,
+      })
+      .eq('id', leadId)
+      .or(`watch_time_seconds.is.null,watch_time_seconds.lte.${watchTimeSeconds}`)
+      .or(`last_watched_second.is.null,last_watched_second.lte.${lastWatchedSecond}`)
+
+    if (error) {
+      console.error('[webinar] watch progress update failed', error.code)
+      return NextResponse.json({ error: 'Unable to save progress.' }, { status: 500 })
+    }
+    return NextResponse.json({ ok: true })
+  }
+
   const column = engagementColumns[parsed.data.event]
-  // Only the first timestamp is kept, so repeated events do not change the original time.
-  const { error } = await createServiceClient()
+  const update = parsed.data.event === 'started'
+    ? { [column]: new Date().toISOString(), device_type: deviceType }
+    : { [column]: new Date().toISOString() }
+  const { error } = await supabase
     .from('webinar_leads')
-    .update({ [column]: new Date().toISOString() })
+    .update(update)
     .eq('id', leadId)
     .is(column, null)
 
@@ -34,4 +64,12 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ ok: true })
+}
+
+function classifyDevice(userAgent: string) {
+  if (/ipad|tablet|playbook|silk/i.test(userAgent) || (/android/i.test(userAgent) && !/mobile/i.test(userAgent))) {
+    return 'tablet'
+  }
+  if (/mobile|iphone|ipod|android|windows phone/i.test(userAgent)) return 'mobile'
+  return 'desktop'
 }

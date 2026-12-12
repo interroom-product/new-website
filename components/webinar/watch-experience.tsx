@@ -1,24 +1,57 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ConversionCta } from '@/components/webinar/conversion-cta'
 import { PollCard } from '@/components/webinar/poll-card'
 import { VideoPlayer } from '@/components/webinar/video-player'
 import { webinarConfig } from '@/config/webinar'
-import { recordEngagement } from '@/lib/webinar/engagement'
+import { recordEngagement, recordWatchProgress } from '@/lib/webinar/engagement'
 import { trackWebinarEvent } from '@/lib/webinar/tracking'
 
 type WatchExperienceProps = {
   /** Null for registrations made before scheduling, which keep unrestricted on-demand playback. */
   scheduledStartMs: number | null
   serverNowMs: number
+  initialWatchTimeSeconds: number
+  initialLastWatchedSecond: number
 }
 
-export function WatchExperience({ scheduledStartMs, serverNowMs }: WatchExperienceProps) {
-  // The furthest reached second keeps polls and the CTA visible after a viewer seeks backward.
-  const [furthestSecond, setFurthestSecond] = useState(0)
+const WATCH_PROGRESS_INTERVAL_SECONDS = 10
+const MAX_TIME_UPDATE_GAP_SECONDS = 2.5
+
+export function WatchExperience({
+  scheduledStartMs,
+  serverNowMs,
+  initialWatchTimeSeconds,
+  initialLastWatchedSecond,
+}: WatchExperienceProps) {
+  const [furthestSecond, setFurthestSecond] = useState(initialLastWatchedSecond)
   const hasStartedRef = useRef(false)
   const hasCompletedRef = useRef(false)
+  const lastMediaSecondRef = useRef<number | null>(null)
+  const watchedSecondsRef = useRef(initialWatchTimeSeconds)
+  const lastSubmittedWatchTimeRef = useRef(initialWatchTimeSeconds)
+  const furthestMediaSecondRef = useRef(initialLastWatchedSecond)
+
+  function flushWatchProgress() {
+    const totalWatchTime = Math.floor(watchedSecondsRef.current)
+    if (totalWatchTime <= lastSubmittedWatchTimeRef.current) return
+    lastSubmittedWatchTimeRef.current = totalWatchTime
+    void recordWatchProgress(totalWatchTime, furthestMediaSecondRef.current)
+  }
+
+  useEffect(() => {
+    const flushWhenLeaving = () => flushWatchProgress()
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') flushWatchProgress()
+    }
+    window.addEventListener('pagehide', flushWhenLeaving)
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    return () => {
+      window.removeEventListener('pagehide', flushWhenLeaving)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+    }
+  }, [])
 
   function handlePlay() {
     if (hasStartedRef.current) return
@@ -30,13 +63,30 @@ export function WatchExperience({ scheduledStartMs, serverNowMs }: WatchExperien
   function handleEnded() {
     if (hasCompletedRef.current) return
     hasCompletedRef.current = true
+    flushWatchProgress()
     trackWebinarEvent('webinar_completed')
     void recordEngagement('completed')
   }
 
   function handleTimeUpdate(seconds: number) {
+    const previousSecond = lastMediaSecondRef.current
+    if (previousSecond !== null) {
+      const elapsedMediaSeconds = seconds - previousSecond
+      if (elapsedMediaSeconds > 0 && elapsedMediaSeconds <= MAX_TIME_UPDATE_GAP_SECONDS) {
+        watchedSecondsRef.current += elapsedMediaSeconds
+      }
+    }
+    lastMediaSecondRef.current = seconds
+
     const wholeSeconds = Math.floor(seconds)
-    setFurthestSecond((previous) => (wholeSeconds > previous ? wholeSeconds : previous))
+    if (wholeSeconds > furthestMediaSecondRef.current) {
+      furthestMediaSecondRef.current = wholeSeconds
+      setFurthestSecond(wholeSeconds)
+    }
+
+    if (watchedSecondsRef.current - lastSubmittedWatchTimeRef.current >= WATCH_PROGRESS_INTERVAL_SECONDS) {
+      flushWatchProgress()
+    }
   }
 
   const reachedPolls = webinarConfig.polls.filter((poll) => furthestSecond >= poll.showAtSeconds)

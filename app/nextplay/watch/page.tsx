@@ -35,7 +35,12 @@ export default async function WatchPage() {
           {isBeforeStart ? (
             <WaitingRoom scheduledStartMs={scheduledStartMs} serverNowMs={serverNowMs} />
           ) : (
-            <WatchExperience scheduledStartMs={scheduledStartMs} serverNowMs={serverNowMs} />
+            <WatchExperience
+              scheduledStartMs={scheduledStartMs}
+              serverNowMs={serverNowMs}
+              initialWatchTimeSeconds={lead.watchTimeSeconds}
+              initialLastWatchedSecond={lead.lastWatchedSecond}
+            />
           )}
         </div>
       </main>

@@ -30,6 +30,9 @@ const csvHeaders = [
   'Campaign',
   'Started webinar',
   'Completed webinar',
+  'Watch time (seconds)',
+  'Last watched second',
+  'Device type',
   'Clicked CTA',
   'Marketing consent',
   'Poll answers',
@@ -60,6 +63,9 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       lead.campaign,
       yesNo(lead.startedWebinar),
       yesNo(lead.completedWebinar),
+      String(lead.watchTimeSeconds),
+      String(lead.lastWatchedSecond),
+      lead.deviceType,
       yesNo(lead.clickedCta),
       yesNo(lead.marketingConsent),
       lead.pollAnswers,
@@ -136,6 +142,9 @@ export function LeadsTable({ leads }: LeadsTableProps) {
               <th scope="col" className="px-4 py-3 font-semibold">Campaign</th>
               <th scope="col" className="px-4 py-3 font-semibold">Started</th>
               <th scope="col" className="px-4 py-3 font-semibold">Completed</th>
+              <th scope="col" className="px-4 py-3 font-semibold">Watch time</th>
+              <th scope="col" className="px-4 py-3 font-semibold">Last watched</th>
+              <th scope="col" className="px-4 py-3 font-semibold">Device</th>
               <th scope="col" className="px-4 py-3 font-semibold">Clicked CTA</th>
               <th scope="col" className="px-4 py-3 font-semibold">Consent</th>
               <th scope="col" className="px-4 py-3 font-semibold">Poll answers</th>
@@ -144,7 +153,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
           <tbody className="divide-y divide-slate-100">
             {visibleLeads.length === 0 ? (
               <tr>
-                <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={14} className="px-4 py-8 text-center text-slate-500">
                   No registrations match your search or filter.
                 </td>
               </tr>
@@ -159,6 +168,9 @@ export function LeadsTable({ leads }: LeadsTableProps) {
                   <td className="px-4 py-3">{lead.campaign || '—'}</td>
                   <td className="px-4 py-3">{yesNo(lead.startedWebinar)}</td>
                   <td className="px-4 py-3">{yesNo(lead.completedWebinar)}</td>
+                  <td className="px-4 py-3 tabular-nums">{formatWatchDuration(lead.watchTimeSeconds)}</td>
+                  <td className="px-4 py-3 tabular-nums">{formatWatchDuration(lead.lastWatchedSecond)}</td>
+                  <td className="px-4 py-3">{lead.deviceType}</td>
                   <td className="px-4 py-3">{yesNo(lead.clickedCta)}</td>
                   <td className="px-4 py-3">{yesNo(lead.marketingConsent)}</td>
                   <td className="px-4 py-3">{lead.pollAnswers || '—'}</td>
@@ -170,6 +182,12 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       </div>
     </section>
   )
+}
+
+function formatWatchDuration(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`
 }
 
 function yesNo(value: boolean) {
