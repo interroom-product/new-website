@@ -7,7 +7,7 @@ import { WebinarHeader } from '@/components/webinar/webinar-header'
 import { getWebinarLead } from '@/lib/webinar/session'
 
 export const metadata: Metadata = {
-  title: `Watch: ${webinarConfig.title}`,
+  title: { absolute: `Watch: ${webinarConfig.title} | InterRoom` },
   robots: { index: false, follow: false },
 }
 
