@@ -18,6 +18,7 @@ type VideoPlayerProps = {
 export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, serverNowMs }: VideoPlayerProps) {
   const playerRef = useRef<ComponentRef<typeof MuxPlayer>>(null)
   const [clockOffsetMs] = useState(() => serverNowMs - Date.now())
+  const [needsJoin, setNeedsJoin] = useState(false)
 
   useEffect(() => {
     const player = playerRef.current
@@ -36,8 +37,18 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
       if (player.playbackRate !== 1) player.playbackRate = 1
     }
 
+    const startPlayback = () => {
+      alignToLivePosition()
+      player.play().then(
+        () => setNeedsJoin(false),
+        (error: DOMException) => {
+          if (error.name === 'NotAllowedError') setNeedsJoin(true)
+        },
+      )
+    }
+
     const listeners: [string, () => void][] = [
-      ['loadedmetadata', alignToLivePosition],
+      ['loadedmetadata', startPlayback],
       ['play', alignToLivePosition],
       ['seeking', alignToLivePosition],
       ['pause', resumeAfterPause],
@@ -46,6 +57,13 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
     listeners.forEach(([eventName, handler]) => player.addEventListener(eventName, handler))
     return () => listeners.forEach(([eventName, handler]) => player.removeEventListener(eventName, handler))
   }, [clockOffsetMs, scheduledStartMs])
+
+  function handleJoin() {
+    void playerRef.current?.play().then(
+      () => setNeedsJoin(false),
+      () => setNeedsJoin(true),
+    )
+  }
 
   if (!hasMuxPlaybackId) {
     return (
@@ -56,7 +74,7 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
   }
 
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl shadow-violet-950/60">
+    <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-2xl shadow-violet-950/60">
       <MuxPlayer
         ref={playerRef}
         playbackId={webinarConfig.video.muxPlaybackId}
@@ -68,6 +86,16 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
         onEnded={onEnded}
         onTimeUpdate={(event) => onTimeUpdate((event.target as unknown as { currentTime: number }).currentTime)}
       />
+      {needsJoin && (
+        <button
+          type="button"
+          onClick={handleJoin}
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 text-white"
+        >
+          <span className="rounded-full bg-violet-600 px-6 py-3 text-base font-semibold">Join Webinar</span>
+          <span className="text-sm text-violet-200">Starts with sound at the scheduled position</span>
+        </button>
+      )}
     </div>
   )
 }
