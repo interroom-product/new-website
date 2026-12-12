@@ -7,9 +7,11 @@ import {
   webinarSessionCookieOptions,
 } from '@/lib/webinar/session'
 import { registrationSchema } from '@/lib/webinar/schemas'
+import { isOfferedSessionStart } from '@/lib/webinar/schedule'
 
 const MIN_FORM_COMPLETION_MS = 1500
 const INVALID_REGISTRATION_MESSAGE = 'Please check your details and try again.'
+const SESSION_UNAVAILABLE_MESSAGE = 'That session has already started or is no longer available. Please choose another time.'
 const DUPLICATE_REGISTRATION_MESSAGE =
   'This email is already registered for the webinar. Please use the browser you registered with to continue.'
 const MAX_REQUEST_BYTES = 10_000
@@ -30,6 +32,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: INVALID_REGISTRATION_MESSAGE }, { status: 400 })
   }
 
+  if (!isOfferedSessionStart(input.scheduledStartAt, Date.now())) {
+    return NextResponse.json({ error: SESSION_UNAVAILABLE_MESSAGE }, { status: 409 })
+  }
+
   const sessionToken = createSessionToken()
   const { error } = await createServiceClient()
     .from('webinar_leads')
@@ -46,6 +52,7 @@ export async function POST(request: Request) {
       utm_content: input.utm.content || null,
       utm_term: input.utm.term || null,
       referrer: input.referrer || null,
+      scheduled_start_at: new Date(input.scheduledStartAt).toISOString(),
     })
 
   if (error?.code === '23505') {

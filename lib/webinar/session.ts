@@ -43,3 +43,23 @@ export async function getWebinarLeadId(): Promise<string | null> {
   }
   return data?.id ?? null
 }
+
+export type WebinarLead = { id: string; scheduledStartAt: string | null }
+
+export async function getWebinarLead(): Promise<WebinarLead | null> {
+  const cookieStore = await cookies()
+  const token = cookieStore.get(WEBINAR_SESSION_COOKIE)?.value
+  if (!token) return null
+
+  const { data, error } = await createServiceClient()
+    .from('webinar_leads')
+    .select('id, scheduled_start_at')
+    .eq('session_token_hash', hashSessionToken(token))
+    .maybeSingle()
+
+  if (error) {
+    console.error('[webinar] session lookup failed', error.code)
+    return null
+  }
+  return data ? { id: data.id, scheduledStartAt: data.scheduled_start_at } : null
+}

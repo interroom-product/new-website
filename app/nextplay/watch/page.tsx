@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { webinarConfig } from '@/config/webinar'
 import { WatchExperience } from '@/components/webinar/watch-experience'
+import { WaitingRoom } from '@/components/webinar/waiting-room'
 import { WebinarHeader } from '@/components/webinar/webinar-header'
-import { getWebinarLeadId } from '@/lib/webinar/session'
+import { getWebinarLead } from '@/lib/webinar/session'
 
 export const metadata: Metadata = {
   title: `Watch: ${webinarConfig.title}`,
@@ -11,11 +12,14 @@ export const metadata: Metadata = {
 }
 
 export default async function WatchPage() {
-  const leadId = await getWebinarLeadId()
-  if (!leadId) {
+  const lead = await getWebinarLead()
+  if (!lead) {
     redirect('/nextplay')
   }
 
+  const serverNowMs = Date.now()
+  const scheduledStartMs = lead.scheduledStartAt ? Date.parse(lead.scheduledStartAt) : null
+  const isBeforeStart = scheduledStartMs !== null && scheduledStartMs > serverNowMs
   const { presenter, watchEyebrow, title } = webinarConfig
 
   return (
@@ -28,7 +32,11 @@ export default async function WatchPage() {
           Presented by {presenter.name}, {presenter.title}
         </p>
         <div className="mt-8">
-          <WatchExperience />
+          {isBeforeStart ? (
+            <WaitingRoom scheduledStartMs={scheduledStartMs} serverNowMs={serverNowMs} />
+          ) : (
+            <WatchExperience scheduledStartMs={scheduledStartMs} serverNowMs={serverNowMs} />
+          )}
         </div>
       </main>
     </div>

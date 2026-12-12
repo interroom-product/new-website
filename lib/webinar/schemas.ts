@@ -38,6 +38,7 @@ export const registrationSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(320),
   marketingConsent: z.boolean(),
   startedAt: z.number().int().positive(),
+  scheduledStartAt: z.number().int().positive(),
   website: z.string().max(200).optional().default(''),
   referrer: referrerSchema,
   utm: z

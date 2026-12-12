@@ -8,7 +8,13 @@ import { webinarConfig } from '@/config/webinar'
 import { recordEngagement } from '@/lib/webinar/engagement'
 import { trackWebinarEvent } from '@/lib/webinar/tracking'
 
-export function WatchExperience() {
+type WatchExperienceProps = {
+  /** Null for registrations made before scheduling, which keep unrestricted on-demand playback. */
+  scheduledStartMs: number | null
+  serverNowMs: number
+}
+
+export function WatchExperience({ scheduledStartMs, serverNowMs }: WatchExperienceProps) {
   // The furthest reached second keeps polls and the CTA visible after a viewer seeks backward.
   const [furthestSecond, setFurthestSecond] = useState(0)
   const hasStartedRef = useRef(false)
@@ -38,7 +44,13 @@ export function WatchExperience() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      <VideoPlayer onPlay={handlePlay} onEnded={handleEnded} onTimeUpdate={handleTimeUpdate} />
+      <VideoPlayer
+        onPlay={handlePlay}
+        onEnded={handleEnded}
+        onTimeUpdate={handleTimeUpdate}
+        scheduledStartMs={scheduledStartMs}
+        serverNowMs={serverNowMs}
+      />
       <aside aria-label="Interactive content" className="flex flex-col gap-6">
         {visiblePolls.map((poll) => (
           <PollCard key={poll.id} poll={poll} />
