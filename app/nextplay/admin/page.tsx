@@ -11,7 +11,7 @@ import { getWebinarAdminData, isWebinarAdmin } from '@/lib/webinar/admin-data'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = {
-  title: 'Webinar Admin',
+  title: { absolute: 'Webinar Admin | InterRoom' },
   robots: { index: false, follow: false },
 }
 
