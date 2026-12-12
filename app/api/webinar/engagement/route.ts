@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { engagementSchema } from '@/lib/webinar/schemas'
+import { webinarConfig } from '@/config/webinar'
+import { getPlaybackCoverageOffset } from '@/lib/webinar/playback-coverage'
 import { WEBINAR_SESSION_EXPIRED_MESSAGE, getWebinarLeadId } from '@/lib/webinar/session'
 
 const MAX_REQUEST_BYTES = 2_000
@@ -29,7 +31,30 @@ export async function POST(request: Request) {
   const deviceType = classifyDevice(request.headers.get('user-agent') ?? '')
 
   if (parsed.data.event === 'watch_progress') {
-    const { watchTimeSeconds, lastWatchedSecond } = parsed.data
+    const { watchTimeSeconds, lastWatchedSecond, playbackInterval } = parsed.data
+    const durationSeconds = webinarConfig.durationMinutes * 60
+    if (watchTimeSeconds > durationSeconds || lastWatchedSecond > durationSeconds) {
+      return NextResponse.json({ error: 'Invalid event.' }, { status: 400 })
+    }
+
+    if (playbackInterval) {
+      if (playbackInterval.endSecond > durationSeconds) {
+        return NextResponse.json({ error: 'Invalid event.' }, { status: 400 })
+      }
+      const offset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
+      const { error: coverageError } = await supabase.rpc('merge_webinar_playback_coverage', {
+        p_lead_id: leadId,
+        p_start_second: offset + playbackInterval.startSecond,
+        p_end_second: offset + playbackInterval.endSecond,
+        p_duration_seconds: offset + durationSeconds,
+      })
+
+      if (coverageError) {
+        console.error('[webinar] playback coverage merge failed', coverageError.code)
+        return NextResponse.json({ error: 'Unable to save progress.' }, { status: 500 })
+      }
+    }
+
     const { error } = await supabase
       .from('webinar_leads')
       .update({
@@ -67,6 +92,7 @@ export async function POST(request: Request) {
 }
 
 function classifyDevice(userAgent: string) {
+  if (!userAgent.trim()) return null
   if (/ipad|tablet|playbook|silk/i.test(userAgent) || (/android/i.test(userAgent) && !/mobile/i.test(userAgent))) {
     return 'tablet'
   }

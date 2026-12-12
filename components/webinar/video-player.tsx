@@ -10,7 +10,7 @@ const SYNC_TOLERANCE_SECONDS = 2
 type VideoPlayerProps = {
   onPlay: () => void
   onEnded: () => void
-  onTimeUpdate: (seconds: number) => void
+  onTimeUpdate: (seconds: number, isActivePlayback: boolean) => void
   scheduledStartMs: number | null
   serverNowMs: number
 }
@@ -110,7 +110,23 @@ export function VideoPlayer({ onPlay, onEnded, onTimeUpdate, scheduledStartMs, s
         } satisfies MuxCSSProperties}
         onPlay={onPlay}
         onEnded={onEnded}
-        onTimeUpdate={(event) => onTimeUpdate((event.target as unknown as { currentTime: number }).currentTime)}
+        onTimeUpdate={(event) => {
+          const media = event.target as unknown as {
+            currentTime: number
+            paused: boolean
+            seeking: boolean
+            readyState: number
+            playbackRate: number
+          }
+          onTimeUpdate(
+            media.currentTime,
+            !media.paused &&
+              !media.seeking &&
+              media.readyState >= 3 &&
+              media.playbackRate === 1 &&
+              document.visibilityState === 'visible',
+          )
+        }}
       />
       <div
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25"

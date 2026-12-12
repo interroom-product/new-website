@@ -50,6 +50,8 @@ export type WebinarConfig = {
   video: {
     /** Mux playback ID for the prerecorded webinar. Replace the REPLACE_ placeholder to publish the recording. */
     muxPlaybackId: string
+    /** Use a new slot when replacing the recording so historical retention stays isolated. */
+    analyticsSlot: number
   }
   polls: WebinarPoll[]
   cta: {
@@ -120,6 +122,7 @@ export const webinarConfig: WebinarConfig = {
   },
   video: {
     muxPlaybackId: 'buNHVvXEibRUAqg1010101OWZC6q02fP02YG01hS2TOyLiejo',
+    analyticsSlot: 0,
   },
   polls: [
     {

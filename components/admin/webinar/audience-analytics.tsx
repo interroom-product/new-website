@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/chart'
 
 type RetentionPoint = {
-  completionPercent: number
+  playbackTimeSeconds: number
+  playbackTime: string
   viewerCount: number
   retentionRate: number
 }
@@ -49,23 +50,29 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
           Audience analytics
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Watch time is based on playback progress updates; retention shows the furthest point reached per viewer.
+          Retention uses verified playback seconds for this recording. Older viewers without coverage are excluded.
         </p>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <article className="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
           <div>
             <h3 className="font-semibold text-slate-900">Audience retention</h3>
-            <p className="text-sm text-slate-600">Share of viewers reaching each point in the masterclass</p>
+            <p className="text-sm text-slate-600">Viewers with verified activity at each playback timestamp</p>
           </div>
           <ChartContainer config={retentionConfig} className="h-64 w-full">
-            <LineChart data={retention} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}>
+            <LineChart data={retention} margin={{ top: 8, right: 12, left: 16, bottom: 16 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
-                dataKey="completionPercent"
+                type="number"
+                dataKey="playbackTimeSeconds"
+                domain={[0, retention.at(-1)?.playbackTimeSeconds ?? 0]}
+                ticks={retention.map((point) => point.playbackTimeSeconds)}
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(value: number) => `${value}%`}
+                tick={{ fontSize: 10 }}
+                tickFormatter={(value: number) => retention.find((point) => point.playbackTimeSeconds === value)?.playbackTime ?? ''}
+                label={{ value: 'Webinar Playback Time', position: 'insideBottom', offset: -12 }}
+                height={56}
               />
               <YAxis
                 dataKey="retentionRate"
@@ -73,13 +80,16 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value: number) => `${value}%`}
-                width={42}
+                width={48}
+                label={{ value: 'Viewers Retained (%)', angle: -90, position: 'insideLeft' }}
               />
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    formatter={(value) => `${Number(value).toLocaleString('en-US')}%`}
-                    labelFormatter={(value) => `${value}% of webinar`}
+                    formatter={(_value, _name, item) =>
+                      `${Number(item.payload.viewerCount).toLocaleString('en-US')} viewers (${Number(item.payload.retentionRate).toLocaleString('en-US')}%)`
+                    }
+                    labelFormatter={(value) => retention.find((point) => point.playbackTimeSeconds === Number(value))?.playbackTime ?? ''}
                   />
                 }
               />

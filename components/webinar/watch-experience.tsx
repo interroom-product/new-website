@@ -16,8 +16,9 @@ type WatchExperienceProps = {
   initialLastWatchedSecond: number
 }
 
-const WATCH_PROGRESS_INTERVAL_SECONDS = 10
+const WATCH_PROGRESS_INTERVAL_SECONDS = 30
 const MAX_TIME_UPDATE_GAP_SECONDS = 2.5
+const MAX_CLOCK_DRIFT_SECONDS = 1.25
 
 export function WatchExperience({
   scheduledStartMs,
@@ -28,16 +29,39 @@ export function WatchExperience({
   const [furthestSecond, setFurthestSecond] = useState(initialLastWatchedSecond)
   const hasStartedRef = useRef(false)
   const hasCompletedRef = useRef(false)
-  const lastMediaSecondRef = useRef<number | null>(null)
+  const lastMediaSampleRef = useRef<{ seconds: number; wallSeconds: number } | null>(null)
+  const pendingCoverageStartRef = useRef<number | null>(null)
+  const pendingCoverageEndRef = useRef<number | null>(null)
   const watchedSecondsRef = useRef(initialWatchTimeSeconds)
   const lastSubmittedWatchTimeRef = useRef(initialWatchTimeSeconds)
   const furthestMediaSecondRef = useRef(initialLastWatchedSecond)
 
   function flushWatchProgress() {
     const totalWatchTime = Math.floor(watchedSecondsRef.current)
-    if (totalWatchTime <= lastSubmittedWatchTimeRef.current) return
-    lastSubmittedWatchTimeRef.current = totalWatchTime
-    void recordWatchProgress(totalWatchTime, furthestMediaSecondRef.current)
+    const startSecond = pendingCoverageStartRef.current
+    const endSecond = pendingCoverageEndRef.current
+    if (totalWatchTime <= lastSubmittedWatchTimeRef.current && (startSecond === null || endSecond === null)) return
+
+    lastSubmittedWatchTimeRef.current = Math.max(lastSubmittedWatchTimeRef.current, totalWatchTime)
+    pendingCoverageStartRef.current = null
+    pendingCoverageEndRef.current = null
+    void recordWatchProgress(
+      totalWatchTime,
+      furthestMediaSecondRef.current,
+      startSecond !== null && endSecond !== null && endSecond > startSecond
+        ? { startSecond, endSecond }
+        : undefined,
+    )
+  }
+
+  function addVerifiedInterval(startSecond: number, endSecond: number) {
+    if (endSecond <= startSecond) return
+
+    const pendingEnd = pendingCoverageEndRef.current
+    if (pendingEnd !== null && startSecond > pendingEnd) flushWatchProgress()
+
+    if (pendingCoverageStartRef.current === null) pendingCoverageStartRef.current = startSecond
+    pendingCoverageEndRef.current = Math.max(pendingCoverageEndRef.current ?? endSecond, endSecond)
   }
 
   useEffect(() => {
@@ -68,15 +92,32 @@ export function WatchExperience({
     void recordEngagement('completed')
   }
 
-  function handleTimeUpdate(seconds: number) {
-    const previousSecond = lastMediaSecondRef.current
-    if (previousSecond !== null) {
-      const elapsedMediaSeconds = seconds - previousSecond
-      if (elapsedMediaSeconds > 0 && elapsedMediaSeconds <= MAX_TIME_UPDATE_GAP_SECONDS) {
-        watchedSecondsRef.current += elapsedMediaSeconds
+  function handleTimeUpdate(seconds: number, isActivePlayback: boolean) {
+    const nowSeconds = performance.now() / 1000
+    const previous = lastMediaSampleRef.current
+    if (!isActivePlayback) {
+      lastMediaSampleRef.current = null
+      flushWatchProgress()
+    } else if (previous) {
+      const mediaDelta = seconds - previous.seconds
+      const wallDelta = nowSeconds - previous.wallSeconds
+      const verified =
+        mediaDelta > 0 &&
+        mediaDelta <= MAX_TIME_UPDATE_GAP_SECONDS &&
+        wallDelta > 0 &&
+        wallDelta <= MAX_TIME_UPDATE_GAP_SECONDS &&
+        Math.abs(mediaDelta - wallDelta) <= MAX_CLOCK_DRIFT_SECONDS
+
+      if (verified) {
+        watchedSecondsRef.current += mediaDelta
+        addVerifiedInterval(Math.floor(previous.seconds), Math.ceil(seconds))
+      } else {
+        flushWatchProgress()
       }
+      lastMediaSampleRef.current = { seconds, wallSeconds: nowSeconds }
+    } else {
+      lastMediaSampleRef.current = { seconds, wallSeconds: nowSeconds }
     }
-    lastMediaSecondRef.current = seconds
 
     const wholeSeconds = Math.floor(seconds)
     if (wholeSeconds > furthestMediaSecondRef.current) {

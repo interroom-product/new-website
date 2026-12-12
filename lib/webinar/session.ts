@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { createServiceClient } from '@/lib/supabase/service'
+import { webinarConfig } from '@/config/webinar'
+import { getFurthestCoveredSecond, getPlaybackCoverageOffset } from '@/lib/webinar/playback-coverage'
 
 export const WEBINAR_SESSION_COOKIE = 'interroom_webinar_session'
 export const WEBINAR_SESSION_EXPIRED_MESSAGE = 'Your viewing session has expired. Please register again.'
@@ -58,7 +60,7 @@ export async function getWebinarLead(): Promise<WebinarLead | null> {
 
   const { data, error } = await createServiceClient()
     .from('webinar_leads')
-    .select('id, scheduled_start_at, watch_time_seconds, last_watched_second')
+    .select('id, scheduled_start_at, watch_time_seconds, playback_coverage')
     .eq('session_token_hash', hashSessionToken(token))
     .maybeSingle()
 
@@ -66,12 +68,14 @@ export async function getWebinarLead(): Promise<WebinarLead | null> {
     console.error('[webinar] session lookup failed', error.code)
     return null
   }
-  return data
-    ? {
-        id: data.id,
-        scheduledStartAt: data.scheduled_start_at,
-        watchTimeSeconds: data.watch_time_seconds ?? 0,
-        lastWatchedSecond: data.last_watched_second ?? 0,
-      }
-    : null
+  if (!data) return null
+
+  const durationSeconds = webinarConfig.durationMinutes * 60
+  const coverageOffset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
+  return {
+    id: data.id,
+    scheduledStartAt: data.scheduled_start_at,
+    watchTimeSeconds: data.watch_time_seconds ?? 0,
+    lastWatchedSecond: getFurthestCoveredSecond(data.playback_coverage, coverageOffset, durationSeconds),
+  }
 }
