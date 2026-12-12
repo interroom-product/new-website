@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import { webinarConfig } from '@/config/webinar'
 import { AdminSignInForm } from '@/components/admin/webinar/admin-sign-in-form'
+import { AudienceAnalytics } from '@/components/admin/webinar/audience-analytics'
 import { LeadsTable } from '@/components/admin/webinar/leads-table'
 import { MetricCard } from '@/components/admin/webinar/metric-card'
 import { PollResults } from '@/components/admin/webinar/poll-results'
@@ -10,7 +11,7 @@ import { getWebinarAdminData, isWebinarAdmin } from '@/lib/webinar/admin-data'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = {
-  title: 'Webinar Admin',
+  title: { absolute: 'Webinar Admin | InterRoom' },
   robots: { index: false, follow: false },
 }
 
@@ -46,7 +47,7 @@ export default async function NextPlayAdminPage() {
     )
   }
 
-  const { leads, pollResponses, polls, summary } = await getWebinarAdminData()
+  const { leads, pollResponses, polls, summary, retention, devices } = await getWebinarAdminData()
 
   return (
     <AdminShell>
@@ -63,20 +64,32 @@ export default async function NextPlayAdminPage() {
           <h2 id="metrics-heading" className="sr-only">
             Summary
           </h2>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             <MetricCard label="Total registrations" value={summary.registrations} />
             <MetricCard label="Total webinar viewers" value={summary.viewers} />
             <MetricCard label="Total webinar completions" value={summary.completions} />
             <MetricCard label="Total CTA clicks" value={summary.ctaClicks} />
             <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
+            <MetricCard label="Total watch time" value={formatWatchDuration(summary.totalWatchTimeSeconds)} />
+            <MetricCard label="Average watch time" value={formatWatchDuration(summary.averageWatchTimeSeconds)} />
           </div>
         </section>
 
+        <AudienceAnalytics retention={retention} devices={devices} />
         <LeadsTable leads={leads} />
         <PollResults polls={polls} responses={pollResponses} />
       </div>
     </AdminShell>
   )
+}
+
+function formatWatchDuration(totalSeconds: number) {
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m ${seconds}s`
+  return `${seconds}s`
 }
 
 function AdminShell({ children }: { children: React.ReactNode }) {

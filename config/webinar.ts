@@ -11,9 +11,20 @@ export type WebinarPoll = {
   showAtSeconds: number
 }
 
+export type WebinarSchedule = {
+  timeZone: string
+  /** Grid for the first available session, e.g. 30 starts sessions at :00 and :30. */
+  stepMinutes: number
+  /** Recurring daily session times in the configured time zone. */
+  dailySlots: { hour: number; minute: number }[]
+  minimumLeadMinutes: number
+  maxDaysAhead: number
+}
+
 export type WebinarConfig = {
   title: string
   durationMinutes: number
+  schedule: WebinarSchedule
   watchEyebrow: string
   landing: {
     eyebrow: string
@@ -39,6 +50,8 @@ export type WebinarConfig = {
   video: {
     /** Mux playback ID for the prerecorded webinar. Replace the REPLACE_ placeholder to publish the recording. */
     muxPlaybackId: string
+    /** Use a new slot when replacing the recording so historical retention stays isolated. */
+    analyticsSlot: number
   }
   polls: WebinarPoll[]
   cta: {
@@ -53,7 +66,18 @@ export type WebinarConfig = {
 export const webinarConfig: WebinarConfig = {
   title: 'Accelerate Your Job Search',
   durationMinutes: 60,
-  watchEyebrow: 'Free On-Demand Masterclass',
+  schedule: {
+    timeZone: 'America/New_York',
+    stepMinutes: 30,
+    dailySlots: [
+      { hour: 10, minute: 0 },
+      { hour: 14, minute: 0 },
+      { hour: 19, minute: 0 },
+    ],
+    minimumLeadMinutes: 1,
+    maxDaysAhead: 7,
+  },
+  watchEyebrow: 'Free Webinar Masterclass',
   landing: {
     eyebrow: 'Free 1-hour webinar',
     headline: 'Accelerate Your Job Search',
@@ -63,9 +87,9 @@ export const webinarConfig: WebinarConfig = {
     description:
       'Join Ash Sheikh, Founder of InterRoom, for a free 60-minute masterclass on how to strategically position yourself, identify high-value career opportunities, and land more interviews.',
     formHeadline: 'Reserve Your Free Access',
-    formDescription: 'Enter your details below to get instant access to the full 60-minute masterclass.',
-    formSubmitLabel: 'Watch the Free Webinar',
-    formMicrocopy: '100% free · Instant access · Watch at your own pace',
+    formDescription: 'Select your preferred webinar time and reserve your free spot.',
+    formSubmitLabel: 'Reserve My Free Spot',
+    formMicrocopy: '100% free · Recorded masterclass · Scheduled sessions',
     marketingConsentLabel: 'Email me career tips and InterRoom updates (optional)',
   },
   learningOutcomes: [
@@ -98,6 +122,7 @@ export const webinarConfig: WebinarConfig = {
   },
   video: {
     muxPlaybackId: 'buNHVvXEibRUAqg1010101OWZC6q02fP02YG01hS2TOyLiejo',
+    analyticsSlot: 0,
   },
   polls: [
     {

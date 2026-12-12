@@ -1,4 +1,11 @@
 import { webinarConfig } from '@/config/webinar'
+import {
+  createPlaybackTimeline,
+  formatPlaybackTime,
+  getPlaybackCoverageOffset,
+  hasPlaybackCoverage,
+  isPlaybackSecondCovered,
+} from '@/lib/webinar/playback-coverage'
 import { createServiceClient } from '@/lib/supabase/service'
 
 export type WebinarLead = {
@@ -13,6 +20,9 @@ export type WebinarLead = {
   startedWebinar: boolean
   completedWebinar: boolean
   clickedCta: boolean
+  watchTimeSeconds: number
+  lastWatchedSecond: number
+  deviceType: string
   pollAnswers: string
 }
 
@@ -31,6 +41,21 @@ export type WebinarAdminSummary = {
   completions: number
   pollRespondents: number
   ctaClicks: number
+  totalWatchTimeSeconds: number
+  averageWatchTimeSeconds: number
+}
+
+export type WebinarRetentionPoint = {
+  playbackTimeSeconds: number
+  playbackTime: string
+  viewerCount: number
+  retentionRate: number
+}
+
+export type WebinarDevicePoint = {
+  deviceType: string
+  viewerCount: number
+  percentage: number
 }
 
 type LeadRow = {
@@ -45,6 +70,10 @@ type LeadRow = {
   webinar_started_at: string | null
   webinar_completed_at: string | null
   cta_clicked_at: string | null
+  watch_time_seconds: number | null
+  last_watched_second: number | null
+  device_type: string | null
+  playback_coverage: string | null
 }
 
 type PollRow = {
@@ -75,7 +104,7 @@ export async function getWebinarAdminData() {
     supabase
       .from('webinar_leads')
       .select(
-        'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, webinar_started_at, webinar_completed_at, cta_clicked_at',
+        'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, webinar_started_at, webinar_completed_at, cta_clicked_at, watch_time_seconds, last_watched_second, device_type, playback_coverage',
       )
       .order('created_at', { ascending: false }),
     supabase
@@ -89,13 +118,14 @@ export async function getWebinarAdminData() {
     throw new Error('Unable to load webinar data.')
   }
 
+  const leadRows = (leadsResult.data ?? []) as LeadRow[]
   const pollRows = (pollsResult.data ?? []) as PollRow[]
   const answersByLeadId = new Map<string, string[]>()
   for (const row of pollRows) {
     answersByLeadId.set(row.lead_id, [...(answersByLeadId.get(row.lead_id) ?? []), row.selected_answer])
   }
 
-  const leads: WebinarLead[] = ((leadsResult.data ?? []) as LeadRow[]).map((row) => ({
+  const leads: WebinarLead[] = leadRows.map((row) => ({
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
@@ -107,11 +137,13 @@ export async function getWebinarAdminData() {
     startedWebinar: row.webinar_started_at !== null,
     completedWebinar: row.webinar_completed_at !== null,
     clickedCta: row.cta_clicked_at !== null,
+    watchTimeSeconds: row.watch_time_seconds ?? 0,
+    lastWatchedSecond: row.last_watched_second ?? 0,
+    deviceType: row.device_type ?? 'Not recorded',
     pollAnswers: (answersByLeadId.get(row.id) ?? []).join('; '),
   }))
 
   const leadById = new Map(leads.map((lead) => [lead.id, lead]))
-
   const pollResponses: WebinarPollResponse[] = pollRows.flatMap((row) => {
     const lead = leadById.get(row.lead_id)
     if (!lead) return []
@@ -127,13 +159,59 @@ export async function getWebinarAdminData() {
     ]
   })
 
+  const viewerRows = leadRows.filter((row) => row.webinar_started_at !== null)
+  const totalWatchTimeSeconds = viewerRows.reduce((sum, row) => sum + (row.watch_time_seconds ?? 0), 0)
+  const durationSeconds = webinarConfig.durationMinutes * 60
+  const coverageOffset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
+  const retentionViewerRows = leadRows.filter((row) =>
+    hasPlaybackCoverage(row.playback_coverage, coverageOffset, durationSeconds),
+  )
+  const retention: WebinarRetentionPoint[] = createPlaybackTimeline(durationSeconds).map((playbackTimeSeconds) => {
+    const coverageSecond = playbackTimeSeconds === durationSeconds
+      ? Math.max(0, durationSeconds - 1)
+      : playbackTimeSeconds
+    const viewerCount = retentionViewerRows.filter((row) =>
+      isPlaybackSecondCovered(row.playback_coverage, coverageOffset, coverageSecond),
+    ).length
+    return {
+      playbackTimeSeconds,
+      playbackTime: formatPlaybackTime(playbackTimeSeconds),
+      viewerCount,
+      retentionRate: retentionViewerRows.length === 0
+        ? 0
+        : Math.round((viewerCount / retentionViewerRows.length) * 100),
+    }
+  })
+
+  const normalizeDeviceType = (value: string | null) => {
+    const normalized = value?.trim().toLowerCase()
+    return normalized === 'mobile' || normalized === 'tablet' || normalized === 'desktop'
+      ? normalized
+      : 'Not recorded'
+  }
+  const deviceCounts = new Map<string, number>()
+  for (const row of viewerRows) {
+    const deviceType = normalizeDeviceType(row.device_type)
+    deviceCounts.set(deviceType, (deviceCounts.get(deviceType) ?? 0) + 1)
+  }
+  const devices: WebinarDevicePoint[] = ['mobile', 'tablet', 'desktop', 'Not recorded'].map((deviceType) => {
+    const viewerCount = deviceCounts.get(deviceType) ?? 0
+    return {
+      deviceType: deviceType === 'Not recorded' ? 'Not Recorded' : `${deviceType[0].toUpperCase()}${deviceType.slice(1)}`,
+      viewerCount,
+      percentage: viewerRows.length === 0 ? 0 : Math.round((viewerCount / viewerRows.length) * 100),
+    }
+  })
+
   const summary: WebinarAdminSummary = {
     registrations: leads.length,
-    viewers: leads.filter((lead) => lead.startedWebinar).length,
+    viewers: viewerRows.length,
     completions: leads.filter((lead) => lead.completedWebinar).length,
     pollRespondents: new Set(pollResponses.map((response) => response.leadId)).size,
     ctaClicks: leads.filter((lead) => lead.clickedCta).length,
+    totalWatchTimeSeconds,
+    averageWatchTimeSeconds: viewerRows.length === 0 ? 0 : Math.round(totalWatchTimeSeconds / viewerRows.length),
   }
 
-  return { leads, pollResponses, polls: webinarConfig.polls, summary }
+  return { leads, pollResponses, polls: webinarConfig.polls, summary, retention, devices }
 }

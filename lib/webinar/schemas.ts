@@ -38,6 +38,7 @@ export const registrationSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(320),
   marketingConsent: z.boolean(),
   startedAt: z.number().int().positive(),
+  scheduledStartAt: z.number().int().positive(),
   website: z.string().max(200).optional().default(''),
   referrer: referrerSchema,
   utm: z
@@ -56,6 +57,30 @@ export const pollSubmissionSchema = z.object({
   answer: z.string().min(1).max(200),
 })
 
-export const engagementSchema = z.object({
+const playbackIntervalSchema = z
+  .object({
+    startSecond: z.number().int().min(0).max(86_400),
+    endSecond: z.number().int().min(1).max(86_400),
+  })
+  .refine((interval) => interval.endSecond > interval.startSecond, {
+    message: 'Invalid playback interval.',
+  })
+  .refine((interval) => interval.endSecond - interval.startSecond <= 35, {
+    message: 'Playback interval is too large.',
+  })
+
+const watchProgressSchema = z.object({
+  event: z.literal('watch_progress'),
+  watchTimeSeconds: z.number().int().min(0).max(86_400),
+  lastWatchedSecond: z.number().int().min(0).max(86_400),
+  playbackInterval: playbackIntervalSchema.optional(),
+})
+
+const engagementEventSchema = z.object({
   event: z.enum(['started', 'completed', 'cta_clicked']),
 })
+
+export const engagementSchema = z.discriminatedUnion('event', [
+  watchProgressSchema,
+  engagementEventSchema,
+])
