@@ -39,7 +39,8 @@ export function WatchExperience({ scheduledStartMs, serverNowMs }: WatchExperien
     setFurthestSecond((previous) => (wholeSeconds > previous ? wholeSeconds : previous))
   }
 
-  const visiblePolls = webinarConfig.polls.filter((poll) => furthestSecond >= poll.showAtSeconds)
+  const reachedPolls = webinarConfig.polls.filter((poll) => furthestSecond >= poll.showAtSeconds)
+  const activePoll = reachedPolls.at(-1)
   const isCtaVisible = furthestSecond >= webinarConfig.cta.showAtSeconds
 
   return (
@@ -52,10 +53,11 @@ export function WatchExperience({ scheduledStartMs, serverNowMs }: WatchExperien
         serverNowMs={serverNowMs}
       />
       <aside aria-label="Interactive content" className="flex flex-col gap-6">
-        {visiblePolls.map((poll) => (
-          <PollCard key={poll.id} poll={poll} />
-        ))}
-        {isCtaVisible && <ConversionCta cta={webinarConfig.cta} />}
+        {isCtaVisible ? (
+          <ConversionCta cta={webinarConfig.cta} />
+        ) : (
+          activePoll && <PollCard key={activePoll.id} poll={activePoll} />
+        )}
       </aside>
     </div>
   )
