@@ -274,6 +274,13 @@ export function VideoPlayer({
     if (!player) return
 
     setHasPlayerError(false)
+    if (scheduledStartMs !== null) {
+      const live = Math.max(0, (Date.now() + clockOffsetMs - scheduledStartMs) / 1000)
+      const target = Number.isFinite(player.duration) ? Math.min(live, player.duration) : live
+      if (Math.abs(player.currentTime - target) > SYNC_TOLERANCE_SECONDS) {
+        player.currentTime = target
+      }
+    }
     void player.play().then(
       () => setNeedsJoin(false),
       (error: unknown) => {
