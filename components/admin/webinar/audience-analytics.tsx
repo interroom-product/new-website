@@ -20,7 +20,9 @@ type RetentionPoint = {
   playbackTimeSeconds: number
   playbackTime: string
   viewerCount: number
-  retentionRate: number
+  retentionRate: number | null
+  previousViewerCount: number
+  previousRetentionRate: number | null
 }
 
 type DevicePoint = {
@@ -35,7 +37,8 @@ type AudienceAnalyticsProps = {
 }
 
 const retentionConfig = {
-  retentionRate: { label: 'Viewers retained', color: 'var(--chart-1)' },
+  retentionRate: { label: 'V2.2 recording · 32:39', color: 'var(--chart-1)' },
+  previousRetentionRate: { label: 'Previous recording · 60:00', color: 'var(--chart-2)' },
 } satisfies ChartConfig
 
 const deviceConfig = {
@@ -50,14 +53,14 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
           Audience analytics
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Retention uses verified playback seconds for this recording. Older viewers without coverage are excluded.
+          Retention is based on verified playback seconds and shown separately for each recording.
         </p>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <article className="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
           <div>
             <h3 className="font-semibold text-slate-900">Audience retention</h3>
-            <p className="text-sm text-slate-600">Viewers with verified activity at each playback timestamp</p>
+            <p className="text-sm text-slate-600">Verified playback retention, split by recording to preserve history</p>
           </div>
           <ChartContainer config={retentionConfig} className="h-64 w-full">
             <LineChart data={retention} margin={{ top: 8, right: 12, left: 16, bottom: 16 }}>
@@ -87,7 +90,7 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
                 content={
                   <ChartTooltipContent
                     formatter={(_value, _name, item) =>
-                      `${Number(item.payload.viewerCount).toLocaleString('en-US')} viewers (${Number(item.payload.retentionRate).toLocaleString('en-US')}%)`
+                      `${Number(item.dataKey === 'previousRetentionRate' ? item.payload.previousViewerCount : item.payload.viewerCount).toLocaleString('en-US')} viewers (${Number(_value).toLocaleString('en-US')}%)`
                     }
                     labelFormatter={(value) => retention.find((point) => point.playbackTimeSeconds === Number(value))?.playbackTime ?? ''}
                   />
@@ -100,10 +103,31 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
                 strokeWidth={3}
                 dot={{ r: 3, fill: 'var(--color-retentionRate)' }}
                 activeDot={{ r: 5 }}
+                connectNulls={false}
               />
+              <Line
+                type="monotone"
+                dataKey="previousRetentionRate"
+                stroke="var(--color-previousRetentionRate)"
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                activeDot={{ r: 5 }}
+                connectNulls={false}
+              />
+              <div className="flex items-center justify-center gap-4 pt-3 text-xs text-slate-600">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full" style={{ backgroundColor: 'var(--chart-1)' }} />
+                  V2.2 recording · 32:39
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full" style={{ backgroundColor: 'var(--chart-2)' }} />
+                  Previous recording · 60:00
+                </span>
+              </div>
             </LineChart>
           </ChartContainer>
-          {retention.every((point) => point.viewerCount === 0) && (
+          {retention.every((point) => point.viewerCount === 0 && point.previousViewerCount === 0) && (
             <p className="text-sm text-slate-500">Viewer retention will appear after playback begins.</p>
           )}
         </article>

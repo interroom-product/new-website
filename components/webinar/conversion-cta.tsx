@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRef } from 'react'
 import { webinarConfig } from '@/config/webinar'
 import { recordEngagement } from '@/lib/webinar/engagement'
 import { trackWebinarEvent } from '@/lib/webinar/tracking'
@@ -11,8 +12,11 @@ type ConversionCtaProps = {
 
 export function ConversionCta({ cta }: ConversionCtaProps) {
   const isExternal = /^https?:\/\//.test(cta.href)
+  const hasTrackedClickRef = useRef(false)
 
   function handleClick() {
+    if (hasTrackedClickRef.current) return
+    hasTrackedClickRef.current = true
     trackWebinarEvent('cta_clicked')
     void recordEngagement('cta_clicked')
   }

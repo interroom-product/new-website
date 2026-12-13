@@ -1,23 +1,27 @@
 'use client'
 
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import type { WebinarPoll } from '@/config/webinar'
 
 type PollCardProps = {
   poll: WebinarPoll
+  hasAnswered?: boolean
+  onSaved?: (pollId: string) => void
 }
 
 type PollStatus = 'idle' | 'submitting' | 'saved' | 'error'
 
-export function PollCard({ poll }: PollCardProps) {
+export function PollCard({ poll, hasAnswered = false, onSaved }: PollCardProps) {
   const [selectedAnswer, setSelectedAnswer] = useState('')
-  const [status, setStatus] = useState<PollStatus>('idle')
+  const [status, setStatus] = useState<PollStatus>(hasAnswered ? 'saved' : 'idle')
+  const submissionInFlightRef = useRef(false)
   const groupId = useId()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selectedAnswer) return
+    if (!selectedAnswer || submissionInFlightRef.current) return
 
+    submissionInFlightRef.current = true
     setStatus('submitting')
     const response = await fetch('/api/webinar/poll', {
       method: 'POST',
@@ -25,7 +29,13 @@ export function PollCard({ poll }: PollCardProps) {
       body: JSON.stringify({ pollId: poll.id, answer: selectedAnswer }),
     }).catch(() => null)
 
-    setStatus(response?.ok ? 'saved' : 'error')
+    if (response?.ok) {
+      setStatus('saved')
+      onSaved?.(poll.id)
+    } else {
+      setStatus('error')
+    }
+    submissionInFlightRef.current = false
   }
 
   return (
@@ -35,7 +45,7 @@ export function PollCard({ poll }: PollCardProps) {
       </h2>
 
       {status === 'saved' ? (
-        <p role="status" className="mt-4 rounded-lg bg-violet-500/15 px-4 py-3 text-violet-100">
+        <p role="status" className="mt-3 rounded-lg bg-violet-500/15 px-3 py-2 text-sm text-violet-100">
           Thanks, your answer has been saved.
         </p>
       ) : (

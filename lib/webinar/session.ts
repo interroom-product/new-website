@@ -1,16 +1,21 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { createServiceClient } from '@/lib/supabase/service'
-import { webinarConfig } from '@/config/webinar'
+import { getWebinarRelease, type WebinarRecordingVersion } from '@/config/webinar'
 import { getFurthestCoveredSecond, getPlaybackCoverageOffset } from '@/lib/webinar/playback-coverage'
 
 export const WEBINAR_SESSION_COOKIE = 'interroom_webinar_session'
 export const WEBINAR_SESSION_EXPIRED_MESSAGE = 'Your viewing session has expired. Please register again.'
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30
+const CURRENT_WEBINAR_SESSION_TOKEN_PREFIX = 'np22_'
+
+export function getWebinarRecordingVersionForToken(token: string | null): WebinarRecordingVersion {
+  return token?.startsWith(CURRENT_WEBINAR_SESSION_TOKEN_PREFIX) ? 'v2' : 'legacy'
+}
 
 export function createSessionToken() {
-  return randomBytes(32).toString('base64url')
+  return `${CURRENT_WEBINAR_SESSION_TOKEN_PREFIX}${randomBytes(32).toString('base64url')}`
 }
 
 /** Only the hash is stored, so a database read cannot reveal a usable session token. */
@@ -55,6 +60,8 @@ export type WebinarLead = {
   scheduledStartAt: string | null
   watchTimeSeconds: number
   lastWatchedSecond: number
+  recordingVersion: WebinarRecordingVersion
+  answeredPollIds: string[]
 }
 
 export async function getWebinarLead(): Promise<WebinarLead | null> {
@@ -74,12 +81,22 @@ export async function getWebinarLead(): Promise<WebinarLead | null> {
   }
   if (!data) return null
 
-  const durationSeconds = webinarConfig.durationMinutes * 60
-  const coverageOffset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
+  const recordingVersion = getWebinarRecordingVersionForToken(token)
+  const release = getWebinarRelease(recordingVersion)
+  const coverageOffset = getPlaybackCoverageOffset(release.video.analyticsSlot, release.durationSeconds)
+  const { data: pollResponses, error: pollError } = await createServiceClient()
+    .from('webinar_poll_responses')
+    .select('poll_id')
+    .eq('lead_id', data.id)
+
+  if (pollError) console.error('[webinar] poll status lookup failed', pollError.code)
+
   return {
     id: data.id,
     scheduledStartAt: data.scheduled_start_at,
     watchTimeSeconds: data.watch_time_seconds ?? 0,
-    lastWatchedSecond: getFurthestCoveredSecond(data.playback_coverage, coverageOffset, durationSeconds),
+    lastWatchedSecond: getFurthestCoveredSecond(data.playback_coverage, coverageOffset, release.durationSeconds),
+    recordingVersion,
+    answeredPollIds: (pollResponses ?? []).map((response) => response.poll_id),
   }
 }

@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConversionCta } from '@/components/webinar/conversion-cta'
 import { PollCard } from '@/components/webinar/poll-card'
 import { VideoPlayer } from '@/components/webinar/video-player'
-import { webinarConfig } from '@/config/webinar'
+import { getWebinarRelease, type WebinarRecordingVersion } from '@/config/webinar'
 import { recordEngagement, recordWatchProgress } from '@/lib/webinar/engagement'
 import { trackWebinarEvent } from '@/lib/webinar/tracking'
 
@@ -14,6 +14,8 @@ type WatchExperienceProps = {
   serverNowMs: number
   initialWatchTimeSeconds: number
   initialLastWatchedSecond: number
+  recordingVersion: WebinarRecordingVersion
+  answeredPollIds: string[]
 }
 
 const WATCH_PROGRESS_INTERVAL_SECONDS = 30
@@ -25,8 +27,12 @@ export function WatchExperience({
   serverNowMs,
   initialWatchTimeSeconds,
   initialLastWatchedSecond,
+  recordingVersion,
+  answeredPollIds: initialAnsweredPollIds,
 }: WatchExperienceProps) {
+  const release = useMemo(() => getWebinarRelease(recordingVersion), [recordingVersion])
   const [furthestSecond, setFurthestSecond] = useState(initialLastWatchedSecond)
+  const [answeredPolls, setAnsweredPolls] = useState(() => new Set(initialAnsweredPollIds))
   const hasStartedRef = useRef(false)
   const hasCompletedRef = useRef(false)
   const lastMediaSampleRef = useRef<{ seconds: number; wallSeconds: number } | null>(null)
@@ -84,8 +90,8 @@ export function WatchExperience({
     void recordEngagement('started')
   }
 
-  function handleEnded() {
-    if (hasCompletedRef.current) return
+  function handleEnded(seconds: number) {
+    if (hasCompletedRef.current || seconds < release.durationSeconds - 2) return
     hasCompletedRef.current = true
     flushWatchProgress()
     trackWebinarEvent('webinar_completed')
@@ -130,27 +136,40 @@ export function WatchExperience({
     }
   }
 
-  const reachedPolls = webinarConfig.polls.filter((poll) => furthestSecond >= poll.showAtSeconds)
+  function handlePollSaved(pollId: string) {
+    setAnsweredPolls((current) => new Set(current).add(pollId))
+  }
+
+  const reachedPolls = release.polls.filter((poll) => furthestSecond >= poll.showAtSeconds)
   const activePoll = reachedPolls.at(-1)
-  const isCtaVisible = furthestSecond >= webinarConfig.cta.showAtSeconds
+  const isCtaVisible = furthestSecond >= release.cta.showAtSeconds
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(17rem,1fr)] lg:items-start xl:gap-5 2xl:gap-6">
       <VideoPlayer
         onPlay={handlePlay}
         onEnded={handleEnded}
         onTimeUpdate={handleTimeUpdate}
+        release={release}
+        initialPositionSeconds={initialLastWatchedSecond}
         scheduledStartMs={scheduledStartMs}
         serverNowMs={serverNowMs}
       />
       <aside
         aria-label="Interactive content"
-        className="sticky bottom-0 z-10 flex flex-col gap-6 bg-background/95 py-3 backdrop-blur lg:static lg:bg-transparent lg:py-0 lg:backdrop-blur-none"
+        className="sticky bottom-0 z-10 flex flex-col gap-4 bg-background/95 py-3 backdrop-blur lg:sticky lg:top-4 lg:bg-transparent lg:py-0 lg:backdrop-blur-none xl:gap-5"
       >
         {isCtaVisible ? (
-          <ConversionCta cta={webinarConfig.cta} />
+          <ConversionCta cta={release.cta} />
         ) : (
-          activePoll && <PollCard key={activePoll.id} poll={activePoll} />
+          activePoll && (
+            <PollCard
+              key={activePoll.id}
+              poll={activePoll}
+              hasAnswered={answeredPolls.has(activePoll.id)}
+              onSaved={handlePollSaved}
+            />
+          )
         )}
       </aside>
     </div>

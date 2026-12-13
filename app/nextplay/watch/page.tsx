@@ -25,13 +25,13 @@ export default async function WatchPage() {
   return (
     <div className="min-h-dvh bg-[#0b0a1f] bg-gradient-to-b from-[#0b0a1f] via-[#140f33] to-[#0b0a1f] text-white">
       <WebinarHeader />
-      <main className="mx-auto w-full max-w-6xl px-5 pt-2 pb-16 md:px-8 md:pt-6">
+      <main className="mx-auto w-full px-4 pb-5 pt-1 sm:px-5 lg:px-6">
         <p className="text-sm font-semibold tracking-wider text-violet-300 uppercase">{watchEyebrow}</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance text-white md:text-4xl">{title}</h1>
-        <p className="mt-2 text-violet-200">
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-balance text-white md:text-3xl">{title}</h1>
+        <p className="mt-1 text-sm text-violet-200">
           Presented by {presenter.name}, {presenter.title}
         </p>
-        <div className="mt-8">
+        <div className="mt-4">
           {isBeforeStart ? (
             <WaitingRoom scheduledStartMs={scheduledStartMs} serverNowMs={serverNowMs} />
           ) : (
@@ -40,6 +40,8 @@ export default async function WatchPage() {
               serverNowMs={serverNowMs}
               initialWatchTimeSeconds={lead.watchTimeSeconds}
               initialLastWatchedSecond={lead.lastWatchedSecond}
+              recordingVersion={lead.recordingVersion}
+              answeredPollIds={lead.answeredPollIds}
             />
           )}
         </div>
