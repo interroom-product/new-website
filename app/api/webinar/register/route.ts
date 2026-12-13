@@ -8,6 +8,11 @@ import {
 } from '@/lib/webinar/session'
 import { registrationSchema } from '@/lib/webinar/schemas'
 import { isOfferedSessionStart } from '@/lib/webinar/schedule'
+import {
+  emptyReminderState,
+  isRegistrationEmailAllowed,
+  scheduleRegistrationReminders,
+} from '@/lib/webinar/reminders'
 
 const MIN_FORM_COMPLETION_MS = 1500
 const INVALID_REGISTRATION_MESSAGE = 'Please check your details and try again.'
@@ -37,7 +42,14 @@ export async function POST(request: Request) {
   }
 
   const sessionToken = createSessionToken()
-  const { error } = await createServiceClient()
+  const scheduledStartAt = new Date(input.scheduledStartAt).toISOString()
+  const supabase = createServiceClient()
+  if (!(await isRegistrationEmailAllowed(input.email, supabase))) {
+    return NextResponse.json({ error: 'Preview registrations are limited to approved internal test accounts.' }, { status: 403 })
+  }
+
+  const initialReminderState = emptyReminderState(scheduledStartAt)
+  const { data: lead, error } = await supabase
     .from('webinar_leads')
     .insert({
       first_name: input.firstName,
@@ -52,8 +64,11 @@ export async function POST(request: Request) {
       utm_content: input.utm.content || null,
       utm_term: input.utm.term || null,
       referrer: input.referrer || null,
-      scheduled_start_at: new Date(input.scheduledStartAt).toISOString(),
+      scheduled_start_at: scheduledStartAt,
+      reminder_schedule_state: initialReminderState,
     })
+    .select('id')
+    .single()
 
   if (error?.code === '23505') {
     return NextResponse.json({ error: DUPLICATE_REGISTRATION_MESSAGE }, { status: 409 })
@@ -65,6 +80,25 @@ export async function POST(request: Request) {
       { error: 'We could not save your registration. Please try again.' },
       { status: 500 },
     )
+  }
+
+  if (lead) {
+    try {
+      await scheduleRegistrationReminders(
+        supabase,
+        {
+          id: lead.id,
+          first_name: input.firstName,
+          email: input.email,
+          scheduled_start_at: scheduledStartAt,
+          reminder_schedule_state: initialReminderState,
+        },
+        sessionToken,
+        initialReminderState,
+      )
+    } catch {
+      console.error('[webinar] reminder scheduling failed unexpectedly')
+    }
   }
 
   const response = NextResponse.json({ ok: true })

@@ -28,9 +28,13 @@ export function webinarSessionCookieOptions() {
   }
 }
 
-export async function getWebinarLeadId(): Promise<string | null> {
+export async function getWebinarSessionToken(): Promise<string | null> {
   const cookieStore = await cookies()
-  const token = cookieStore.get(WEBINAR_SESSION_COOKIE)?.value
+  return cookieStore.get(WEBINAR_SESSION_COOKIE)?.value ?? null
+}
+
+export async function getWebinarLeadId(): Promise<string | null> {
+  const token = await getWebinarSessionToken()
   if (!token) return null
 
   const { data, error } = await createServiceClient()
