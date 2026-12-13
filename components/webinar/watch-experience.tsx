@@ -145,7 +145,7 @@ export function WatchExperience({
   const isCtaVisible = furthestSecond >= release.cta.showAtSeconds
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(17rem,1fr)] lg:items-start xl:gap-5 2xl:gap-6">
       <VideoPlayer
         onPlay={handlePlay}
         onEnded={handleEnded}
@@ -157,7 +157,7 @@ export function WatchExperience({
       />
       <aside
         aria-label="Interactive content"
-        className="sticky bottom-0 z-10 flex flex-col gap-6 bg-background/95 py-3 backdrop-blur lg:static lg:bg-transparent lg:py-0 lg:backdrop-blur-none"
+        className="sticky bottom-0 z-10 flex flex-col gap-4 bg-background/95 py-3 backdrop-blur lg:sticky lg:top-4 lg:bg-transparent lg:py-0 lg:backdrop-blur-none xl:gap-5"
       >
         {isCtaVisible ? (
           <ConversionCta cta={release.cta} />
