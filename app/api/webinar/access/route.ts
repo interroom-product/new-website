@@ -4,8 +4,9 @@ import {
   WEBINAR_SESSION_COOKIE,
   hashSessionToken,
   webinarSessionCookieOptions,
+  getWebinarRecordingVersionForToken,
 } from '@/lib/webinar/session'
-import { webinarConfig } from '@/config/webinar'
+import { getWebinarRelease } from '@/config/webinar'
 
 const MAX_REQUEST_BYTES = 1_000
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30
@@ -48,7 +49,8 @@ export async function POST(request: Request) {
   const createdAtMs = data?.created_at ? Date.parse(data.created_at) : Number.NaN
   const nowMs = Date.now()
   const sessionExpiresAt = createdAtMs + SESSION_MAX_AGE_SECONDS * 1000
-  const sessionWindowEndsAt = scheduledMs + (webinarConfig.durationMinutes * 60 + LINK_GRACE_SECONDS) * 1000
+  const release = getWebinarRelease(getWebinarRecordingVersionForToken(token))
+  const sessionWindowEndsAt = scheduledMs + (release.durationSeconds + LINK_GRACE_SECONDS) * 1000
   if (
     !data ||
     !Number.isFinite(createdAtMs) ||

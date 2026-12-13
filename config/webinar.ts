@@ -21,9 +21,11 @@ export type WebinarSchedule = {
   maxDaysAhead: number
 }
 
+export type WebinarRecordingVersion = 'legacy' | 'v2'
+
 export type WebinarConfig = {
   title: string
-  durationMinutes: number
+  durationSeconds: number
   schedule: WebinarSchedule
   watchEyebrow: string
   landing: {
@@ -65,7 +67,7 @@ export type WebinarConfig = {
 
 export const webinarConfig: WebinarConfig = {
   title: 'Accelerate Your Job Search',
-  durationMinutes: 60,
+  durationSeconds: 1959,
   schedule: {
     timeZone: 'America/New_York',
     stepMinutes: 30,
@@ -79,13 +81,13 @@ export const webinarConfig: WebinarConfig = {
   },
   watchEyebrow: 'Free Webinar Masterclass',
   landing: {
-    eyebrow: 'Free 1-hour webinar',
+    eyebrow: 'Free ~35-minute webinar',
     headline: 'Accelerate Your Job Search',
     headlineHighlight: 'Job Search',
     subheadline:
       "Position yourself for high-value roles that pay $150K+ and learn how to stand out in today's competitive job market.",
     description:
-      'Join Ash Sheikh, Founder of InterRoom, for a free 60-minute masterclass on how to strategically position yourself, identify high-value career opportunities, and land more interviews.',
+      'Join Ash Sheikh, Founder of InterRoom, for a free ~35-minute masterclass on how to strategically position yourself, identify high-value career opportunities, and land more interviews.',
     formHeadline: 'Reserve Your Free Access',
     formDescription: 'Select your preferred webinar time and reserve your free spot.',
     formSubmitLabel: 'Reserve My Free Spot',
@@ -121,8 +123,8 @@ export const webinarConfig: WebinarConfig = {
       'Ash Sheikh is the founder of InterRoom and a tech industry veteran with over 10 years of experience, including operator roles at Opendoor and other venture-backed companies. Drawing on his experience as both a hiring manager and candidate, he has helped over 280 professionals land career-changing opportunities through a smarter, more strategic approach to the job search.',
   },
   video: {
-    muxPlaybackId: 'buNHVvXEibRUAqg1010101OWZC6q02fP02YG01hS2TOyLiejo',
-    analyticsSlot: 0,
+    muxPlaybackId: '0001nJZUcHKSDibxrcRqYNej01L3DITd6iGF0101JUHse2yY',
+    analyticsSlot: 1,
   },
   polls: [
     {
@@ -135,7 +137,7 @@ export const webinarConfig: WebinarConfig = {
         'Looking to make a career transition',
         'Preparing to start my job search',
       ],
-      showAtSeconds: 240,
+      showAtSeconds: 45,
     },
     {
       id: 'biggest-challenge',
@@ -147,23 +149,53 @@ export const webinarConfig: WebinarConfig = {
         'Landing more interviews',
         'Converting interviews into offers',
       ],
-      showAtSeconds: 1200,
+      showAtSeconds: 540,
     },
     {
       id: 'target-compensation',
       question: 'What annual compensation are you targeting in your next role?',
       options: ['Under $100K', '$100K to $149K', '$150K to $199K', '$200K to $249K', '$250K+'],
-      showAtSeconds: 1800,
+      showAtSeconds: 1345,
     },
   ],
   cta: {
-    showAtSeconds: 1980,
+    showAtSeconds: 1800,
     headline: 'Ready to Accelerate Your Job Search?',
     description:
       'Take the next step toward landing your next high-value role. Discover how InterRoom can help you strengthen your positioning, navigate your job search, and prepare for your next opportunity.',
     buttonLabel: 'Book an Intro Call',
     href: 'https://calendly.com/ash-rjc/intro-call-with-ash',
   },
+}
+
+export type WebinarRelease = {
+  durationSeconds: number
+  video: WebinarConfig['video']
+  polls: WebinarPoll[]
+  cta: WebinarConfig['cta']
+}
+
+const legacyPollTimes = [240, 1200, 1800]
+
+export function getWebinarRelease(version: WebinarRecordingVersion): WebinarRelease {
+  if (version === 'legacy') {
+    return {
+      durationSeconds: 60 * 60,
+      video: {
+        muxPlaybackId: 'buNHVvXEibRUAqg1010101OWZC6q02fP02YG01hS2TOyLiejo',
+        analyticsSlot: 0,
+      },
+      polls: webinarConfig.polls.map((poll, index) => ({ ...poll, showAtSeconds: legacyPollTimes[index] })),
+      cta: { ...webinarConfig.cta, showAtSeconds: 1980 },
+    }
+  }
+
+  return {
+    durationSeconds: webinarConfig.durationSeconds,
+    video: webinarConfig.video,
+    polls: webinarConfig.polls,
+    cta: webinarConfig.cta,
+  }
 }
 
 export const hasMuxPlaybackId = !webinarConfig.video.muxPlaybackId.startsWith('REPLACE_')

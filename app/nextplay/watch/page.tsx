@@ -40,6 +40,8 @@ export default async function WatchPage() {
               serverNowMs={serverNowMs}
               initialWatchTimeSeconds={lead.watchTimeSeconds}
               initialLastWatchedSecond={lead.lastWatchedSecond}
+              recordingVersion={lead.recordingVersion}
+              answeredPollIds={lead.answeredPollIds}
             />
           )}
         </div>

@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { engagementSchema } from '@/lib/webinar/schemas'
-import { webinarConfig } from '@/config/webinar'
+import { getWebinarRelease } from '@/config/webinar'
 import { getPlaybackCoverageOffset } from '@/lib/webinar/playback-coverage'
-import { WEBINAR_SESSION_EXPIRED_MESSAGE, getWebinarLeadId } from '@/lib/webinar/session'
+import {
+  WEBINAR_SESSION_EXPIRED_MESSAGE,
+  getWebinarLeadId,
+  getWebinarRecordingVersionForToken,
+  getWebinarSessionToken,
+} from '@/lib/webinar/session'
 
 const MAX_REQUEST_BYTES = 2_000
 const engagementColumns = {
@@ -32,7 +37,9 @@ export async function POST(request: Request) {
 
   if (parsed.data.event === 'watch_progress') {
     const { watchTimeSeconds, lastWatchedSecond, playbackInterval } = parsed.data
-    const durationSeconds = webinarConfig.durationMinutes * 60
+    const sessionToken = await getWebinarSessionToken()
+    const release = getWebinarRelease(getWebinarRecordingVersionForToken(sessionToken))
+    const durationSeconds = release.durationSeconds
     if (watchTimeSeconds > durationSeconds || lastWatchedSecond > durationSeconds) {
       return NextResponse.json({ error: 'Invalid event.' }, { status: 400 })
     }
@@ -41,7 +48,7 @@ export async function POST(request: Request) {
       if (playbackInterval.endSecond > durationSeconds) {
         return NextResponse.json({ error: 'Invalid event.' }, { status: 400 })
       }
-      const offset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
+      const offset = getPlaybackCoverageOffset(release.video.analyticsSlot, durationSeconds)
       const { error: coverageError } = await supabase.rpc('merge_webinar_playback_coverage', {
         p_lead_id: leadId,
         p_start_second: offset + playbackInterval.startSecond,

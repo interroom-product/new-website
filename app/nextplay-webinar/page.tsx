@@ -67,7 +67,7 @@ export default function NextPlayPage() {
             <div className="hidden lg:block">
               <div className="mb-6 flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-red-300/30 bg-red-400/15 px-3 py-1.5 text-xs font-semibold text-red-200"><span className="h-2 w-2 animate-pulse rounded-full bg-red-300" /> Live webinar</span>
-                <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-xs text-[#e7dffa]">Free 1-hour session</span>
+                <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-xs text-[#e7dffa]">Free ~35-minute session</span>
               </div>
               <h1 className="max-w-3xl text-balance text-5xl font-semibold tracking-[-0.045em] text-white sm:text-6xl lg:text-7xl">Accelerate your job search.</h1>
             </div>
@@ -93,7 +93,7 @@ export default function NextPlayPage() {
           <div className="order-first lg:hidden">
             <div className="mb-6 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-2 rounded-full border border-red-300/30 bg-red-400/15 px-3 py-1.5 text-xs font-semibold text-red-200"><span className="h-2 w-2 animate-pulse rounded-full bg-red-300" /> Live webinar</span>
-              <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-xs text-[#e7dffa]">Free 1-hour session</span>
+              <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-xs text-[#e7dffa]">Free ~35-minute session</span>
             </div>
             <h1 className="max-w-3xl text-balance text-5xl font-semibold tracking-[-0.045em] text-white">Accelerate your job search.</h1>
           </div>
@@ -110,7 +110,7 @@ export default function NextPlayPage() {
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#7c3aed]">Why most searches stall</p>
         <h2 className="mt-3 max-w-xl text-balance text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Your resume is fine. Your positioning is the problem.</h2>
         <p className="mt-5 max-w-3xl text-lg leading-8 text-[#78716c]">Most job searches stall for the same reason. Candidates position themselves for the job they used to do, not the one the market is paying for right now. So the applications go out, everything looks reasonable, and nothing moves.</p>
-        <div className="mt-9 max-w-4xl border-l-4 border-[#ad88fd] bg-white px-6 py-6 text-lg leading-8 shadow-sm">This session fixes the root cause. In one hour you will define the specific positioning that gets you into rooms paying $150K and up, then know exactly how to put it to work.</div>
+        <div className="mt-9 max-w-4xl border-l-4 border-[#ad88fd] bg-white px-6 py-6 text-lg leading-8 shadow-sm">This session fixes the root cause. In ~35 minutes you will define the specific positioning that gets you into rooms paying $150K and up, then know exactly how to put it to work.</div>
       </section>
 
       <section className="border-y border-[#e9e5de] bg-white"><div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24"><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#7c3aed]">What you will walk away with</p><h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Three things you can use the same day</h2><div className="mt-12 grid gap-10 md:grid-cols-3">{outcomes.map(({ icon: Icon, title, body }) => <article key={title}><div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-[#f0eafe] text-[#7c3aed]"><Icon className="h-5 w-5" /></div><h3 className="text-lg font-semibold">{title}</h3><p className="mt-2 text-[15px] leading-7 text-[#78716c]">{body}</p></article>)}</div><div className="mt-12 rounded-2xl border border-[#e9e5de] bg-[#fafaf9] px-6 py-5 text-[15px] text-[#78716c]"><strong className="text-[#292524]">Who this is for:</strong> senior professionals who have been searching longer than expected, getting few callbacks, or watching roles they are qualified for go to someone else.</div></div></section>
