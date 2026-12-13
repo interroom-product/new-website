@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { webinarConfig } from '@/config/webinar'
 import { formatSessionTime } from '@/lib/webinar/schedule'
 
@@ -63,6 +64,12 @@ export function WaitingRoom({ scheduledStartMs, serverNowMs }: WaitingRoomProps)
         You&apos;re all set! Your webinar will begin at the scheduled time. Keep this page open or return when your
         session begins.
       </p>
+      <Link
+        href="/nextplay/reschedule"
+        className="rounded-lg px-4 py-2 text-sm font-semibold text-violet-200 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+      >
+        Change session time
+      </Link>
     </section>
   )
 }
