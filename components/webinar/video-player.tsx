@@ -37,6 +37,15 @@ export function VideoPlayer({
   const [hasPlayerError, setHasPlayerError] = useState(false)
   const [playbackTime, setPlaybackTime] = useState(initialPositionSeconds)
   const [duration, setDuration] = useState(release.durationSeconds)
+  const [hasCaptions, setHasCaptions] = useState(false)
+  const [captionsOn, setCaptionsOn] = useState(false)
+  const [initialStartTime] = useState(() => {
+    const live =
+      scheduledStartMs === null
+        ? initialPositionSeconds
+        : Math.max(0, (Date.now() + (serverNowMs - Date.now()) - scheduledStartMs) / 1000)
+    return Math.min(live, release.durationSeconds)
+  })
   const lastAllowedTimeRef = useRef(initialPositionSeconds)
   const startAttemptedRef = useRef(false)
   const hasPlayedRef = useRef(false)
@@ -93,6 +102,12 @@ export function VideoPlayer({
         setHasPlayerError(false)
       }
       lastObservedTime = currentTime
+      if (isActivePlayback && scheduledStartMs !== null && !player.ended) {
+        const expected = Math.min(livePositionSeconds(), release.durationSeconds)
+        if (Math.abs(player.currentTime - expected) > SYNC_TOLERANCE_SECONDS * 2) {
+          player.currentTime = expected
+        }
+      }
       callbacksRef.current.onTimeUpdate(currentTime, isActivePlayback)
     }
 
@@ -118,8 +133,25 @@ export function VideoPlayer({
       }
     }
 
+    const hasScheduledEnded = () =>
+      scheduledStartMs !== null && livePositionSeconds() >= release.durationSeconds
+
+    const syncTracks = () => {
+      const tracks = Array.from(player.textTracks ?? []).filter(
+        (track) => track.kind === 'captions' || track.kind === 'subtitles',
+      )
+      setHasCaptions(tracks.length > 0)
+      setCaptionsOn(tracks.some((track) => track.mode === 'showing'))
+    }
+
     const startPlayback = () => {
       if (startAttemptedRef.current) return
+      if (hasScheduledEnded()) {
+        startAttemptedRef.current = true
+        setIsBuffering(false)
+        callbacksRef.current.onEnded(release.durationSeconds)
+        return
+      }
       startAttemptedRef.current = true
       alignToLivePosition()
       void player.play().then(
@@ -132,20 +164,37 @@ export function VideoPlayer({
       hasPlayedRef.current = true
       setNeedsJoin(false)
       setHasPlayerError(false)
+      setIsBuffering(false)
       callbacksRef.current.onPlay()
       startProgressPolling()
       updateProgress()
     }
 
+    const handleReady = () => {
+      if (!player.paused && player.readyState >= 3) setIsBuffering(false)
+      syncTracks()
+    }
+
     const handleWaiting = () => {
-      if (hasPlayedRef.current && !player.paused) setIsBuffering(true)
+      if (!player.paused && !player.ended) setIsBuffering(true)
     }
 
     const handlePause = () => {
       stopProgressPolling()
-      if (!player.ended) {
+      if (!player.ended && !document.hidden) {
         void player.play().catch(handlePlayFailure)
       }
+    }
+
+    const resyncAfterInterruption = () => {
+      if (document.hidden || player.ended) return
+      if (hasScheduledEnded()) {
+        handleEnded()
+        return
+      }
+      alignToLivePosition()
+      if (player.paused) void player.play().catch(handlePlayFailure)
+      updateProgress()
     }
 
     const handleEnded = () => {
@@ -181,7 +230,10 @@ export function VideoPlayer({
 
     const listeners: [string, EventListener][] = [
       ['loadedmetadata', startPlayback],
+      ['loadeddata', handleReady],
       ['canplay', startPlayback],
+      ['canplay', handleReady],
+      ['seeked', handleReady],
       ['play', alignToLivePosition],
       ['playing', handlePlaying],
       ['waiting', handleWaiting],
@@ -198,12 +250,22 @@ export function VideoPlayer({
     ]
 
     listeners.forEach(([eventName, handler]) => player.addEventListener(eventName, handler))
+    const textTracks = player.textTracks
+    ;['addtrack', 'removetrack', 'change'].forEach((name) => textTracks?.addEventListener(name, syncTracks))
+    document.addEventListener('visibilitychange', resyncAfterInterruption)
+    window.addEventListener('pageshow', resyncAfterInterruption)
+    window.addEventListener('focus', resyncAfterInterruption)
     updateDuration()
+    syncTracks()
     if (player.readyState >= 1) startPlayback()
 
     return () => {
       if (progressTimer !== null) window.clearInterval(progressTimer)
       listeners.forEach(([eventName, handler]) => player.removeEventListener(eventName, handler))
+      ;['addtrack', 'removetrack', 'change'].forEach((name) => textTracks?.removeEventListener(name, syncTracks))
+      document.removeEventListener('visibilitychange', resyncAfterInterruption)
+      window.removeEventListener('pageshow', resyncAfterInterruption)
+      window.removeEventListener('focus', resyncAfterInterruption)
     }
   }, [clockOffsetMs, release.durationSeconds, scheduledStartMs])
 
@@ -222,6 +284,30 @@ export function VideoPlayer({
     )
   }
 
+  function toggleCaptions() {
+    const tracks = Array.from(playerRef.current?.textTracks ?? []).filter(
+      (track) => track.kind === 'captions' || track.kind === 'subtitles',
+    )
+    const turnOn = !tracks.some((track) => track.mode === 'showing')
+    const preferred = tracks.find((track) => track.language?.startsWith('en')) ?? tracks[0]
+    tracks.forEach((track) => {
+      track.mode = turnOn && track === preferred ? 'showing' : 'disabled'
+    })
+    setCaptionsOn(turnOn)
+  }
+
+  function enterFullscreen() {
+    const player = playerRef.current
+    if (!player) return
+    const nativeVideo = (player as typeof player & { media?: { nativeEl?: HTMLVideoElement & { webkitEnterFullscreen?: () => void } } })
+      .media?.nativeEl
+    if (!document.fullscreenEnabled && nativeVideo?.webkitEnterFullscreen) {
+      nativeVideo.webkitEnterFullscreen()
+    } else {
+      void player.requestFullscreen?.()
+    }
+  }
+
   if (release.video.muxPlaybackId.startsWith('REPLACE_')) {
     return (
       <div className="flex aspect-video w-full items-center justify-center rounded-2xl border border-white/10 bg-[#151133] p-6 text-center">
@@ -238,6 +324,7 @@ export function VideoPlayer({
         metadataVideoTitle={webinarConfig.title}
         streamType="on-demand"
         playsInline
+        startTime={initialStartTime}
         accentColor="#8b5cf6"
         className="h-full w-full"
         nohotkeys
@@ -261,6 +348,25 @@ export function VideoPlayer({
           <span className="sr-only">Loading webinar</span>
         </div>
       )}
+      <div className="absolute top-2 right-2 z-20 flex gap-2 md:hidden">
+        {hasCaptions && (
+          <button
+            type="button"
+            onClick={toggleCaptions}
+            aria-pressed={captionsOn}
+            className="min-h-11 rounded-full bg-black/60 px-4 text-sm font-medium text-white focus-visible:ring-2 focus-visible:ring-violet-200 focus-visible:outline-none"
+          >
+            {captionsOn ? 'Captions on' : 'Captions off'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={enterFullscreen}
+          className="min-h-11 rounded-full bg-black/60 px-4 text-sm font-medium text-white focus-visible:ring-2 focus-visible:ring-violet-200 focus-visible:outline-none"
+        >
+          Fullscreen
+        </button>
+      </div>
       {hasPlayerError && !needsJoin && (
         <p className="pointer-events-none absolute inset-x-4 top-4 z-10 text-center text-sm text-white" role="alert">
           The recording could not load. Refresh the page to try again.
