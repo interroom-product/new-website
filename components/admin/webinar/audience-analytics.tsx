@@ -61,8 +61,7 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
           <div>
             <h3 className="font-semibold text-slate-900">Audience retention</h3>
             <p className="text-sm text-slate-600">
-              {uniqueViewerCount.toLocaleString('en-US')} unique viewers with verified playback. Retention is the unique viewers with covered playback at a timestamp divided by viewers whose first verified playback began by then. Late arrivals enter the denominator when they start; skips, pauses, and hidden playback do not count.
-            </p>
+              Denominator: {uniqueViewerCount.toLocaleString('en-US')} unique registrants with verified playback of the current recording. Each point is the share of them whose verified playback covers that timestamp; buffering, inactivity, hidden tabs, sync seeks, and duplicate simultaneous playback are excluded.</p>
           </div>
           <ChartContainer config={retentionConfig} className="h-64 w-full">
             <LineChart data={retention} margin={{ top: 8, right: 12, left: 16, bottom: 16 }}>

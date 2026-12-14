@@ -4,7 +4,6 @@ import {
   formatPlaybackTime,
   getPlaybackCoverageOffset,
   getPlaybackCoverageSeconds,
-  getFirstCoveredPlaybackSecond,
   getFurthestCoveredSecond,
   hasPlaybackCoverage,
   isPlaybackCoverageComplete,
@@ -23,6 +22,7 @@ export type WebinarLead = {
   marketingConsent: boolean
   startedWebinar: boolean
   completedWebinar: boolean
+  ctaReached: boolean
   clickedCta: boolean
   watchTimeSeconds: number
   lastWatchedSecond: number
@@ -44,7 +44,13 @@ export type WebinarAdminSummary = {
   viewers: number
   completions: number
   pollRespondents: number
+  ctaReached: number
   ctaClicks: number
+  attendanceRate: number | null
+  completionRate: number | null
+  ctaReachRate: number | null
+  ctaConversionRate: number | null
+  averagePercentWatched: number | null
   totalWatchTimeSeconds: number
   averageWatchTimeSeconds: number
 }
@@ -131,6 +137,9 @@ export async function getWebinarAdminData() {
   const leads: WebinarLead[] = leadRows.map((row) => {
     const coverageSeconds = getPlaybackCoverageSeconds(row.playback_coverage, coverageOffset, durationSeconds)
     const hasCurrentPlayback = coverageSeconds > 0
+    const ctaReached =
+      hasCurrentPlayback &&
+      getFurthestCoveredSecond(row.playback_coverage, coverageOffset, durationSeconds) >= webinarConfig.cta.showAtSeconds
     return {
       id: row.id,
       firstName: row.first_name,
@@ -142,7 +151,8 @@ export async function getWebinarAdminData() {
       marketingConsent: row.marketing_consent,
       startedWebinar: hasCurrentPlayback,
       completedWebinar: isPlaybackCoverageComplete(row.playback_coverage, coverageOffset, durationSeconds),
-      clickedCta: row.cta_clicked_at !== null,
+      ctaReached,
+      clickedCta: ctaReached && row.cta_clicked_at !== null,
       watchTimeSeconds: coverageSeconds,
       lastWatchedSecond: getFurthestCoveredSecond(row.playback_coverage, coverageOffset, durationSeconds),
       deviceType: row.device_type ?? 'Not recorded',
@@ -175,11 +185,7 @@ export async function getWebinarAdminData() {
     const coverageSecond = playbackTimeSeconds === durationSeconds
       ? Math.max(0, durationSeconds - 1)
       : playbackTimeSeconds
-    const eligibleViewers = viewerRows.filter((row) => {
-      const firstWatchedSecond = getFirstCoveredPlaybackSecond(row.playback_coverage, coverageOffset, durationSeconds)
-      return firstWatchedSecond !== null && firstWatchedSecond <= coverageSecond
-    })
-    const viewerCount = eligibleViewers.filter((row) =>
+    const viewerCount = viewerRows.filter((row) =>
       isPlaybackSecondCovered(row.playback_coverage, coverageOffset, coverageSecond),
     ).length
 
@@ -187,8 +193,8 @@ export async function getWebinarAdminData() {
       playbackTimeSeconds,
       playbackTime: formatPlaybackTime(playbackTimeSeconds),
       viewerCount,
-      eligibleViewerCount: eligibleViewers.length,
-      retentionRate: eligibleViewers.length === 0 ? null : Math.round((viewerCount / eligibleViewers.length) * 100),
+      eligibleViewerCount: viewerRows.length,
+      retentionRate: viewerRows.length === 0 ? null : Math.round((viewerCount / viewerRows.length) * 100),
     }
   })
 
@@ -212,12 +218,24 @@ export async function getWebinarAdminData() {
     }
   })
 
+  const percent = (numerator: number, denominator: number) =>
+    denominator === 0 ? null : Math.round((numerator / denominator) * 1000) / 10
+  const viewerLeads = leads.filter((lead) => lead.startedWebinar)
+  const completions = viewerLeads.filter((lead) => lead.completedWebinar).length
+  const ctaReached = viewerLeads.filter((lead) => lead.ctaReached).length
+  const ctaClicks = viewerLeads.filter((lead) => lead.clickedCta).length
   const summary: WebinarAdminSummary = {
     registrations: leads.length,
     viewers: viewerRows.length,
-    completions: leads.filter((lead) => lead.completedWebinar).length,
+    completions,
+    attendanceRate: percent(viewerRows.length, leads.length),
+    completionRate: percent(completions, viewerRows.length),
+    ctaReached,
+    ctaReachRate: percent(ctaReached, viewerRows.length),
+    ctaConversionRate: percent(ctaClicks, ctaReached),
+    averagePercentWatched: percent(totalWatchTimeSeconds, viewerRows.length * durationSeconds),
     pollRespondents: new Set(pollResponses.map((response) => response.leadId)).size,
-    ctaClicks: leads.filter((lead) => lead.clickedCta).length,
+    ctaClicks,
     totalWatchTimeSeconds,
     averageWatchTimeSeconds: viewerRows.length === 0 ? 0 : Math.round(totalWatchTimeSeconds / viewerRows.length),
   }

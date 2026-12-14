@@ -17,6 +17,7 @@ const leadFilters: LeadFilter[] = [
   { value: 'all', label: 'All registrations', matches: () => true },
   { value: 'started', label: 'Started webinar', matches: (lead) => lead.startedWebinar },
   { value: 'completed', label: 'Completed webinar', matches: (lead) => lead.completedWebinar },
+  { value: 'reached', label: 'Reached CTA', matches: (lead) => lead.ctaReached },
   { value: 'clicked', label: 'Clicked CTA', matches: (lead) => lead.clickedCta },
   { value: 'consent', label: 'Marketing consent', matches: (lead) => lead.marketingConsent },
 ]
@@ -33,6 +34,7 @@ const csvHeaders = [
   'Watch time (seconds)',
   'Last watched second',
   'Device type',
+  'Reached CTA',
   'Clicked CTA',
   'Marketing consent',
   'Poll answers',
@@ -66,6 +68,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       String(lead.watchTimeSeconds),
       String(lead.lastWatchedSecond),
       lead.deviceType,
+      yesNo(lead.ctaReached),
       yesNo(lead.clickedCta),
       yesNo(lead.marketingConsent),
       lead.pollAnswers,

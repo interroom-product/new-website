@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+const pct = (value: number | null) => (value === null ? 'N/A' : `${value}%`)
+
 export default async function NextPlayAdminPage() {
   const supabaseConfig = {
     supabaseUrl: process.env.NEXTPLAY_SUPABASE_URL!,
@@ -67,11 +69,16 @@ export default async function NextPlayAdminPage() {
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             <MetricCard label="Total registrations" value={summary.registrations} />
             <MetricCard label="Unique viewers" value={summary.viewers} />
-            <MetricCard label="Verified completions" value={summary.completions} />
-            <MetricCard label="Total CTA clicks" value={summary.ctaClicks} />
+            <MetricCard label="Attendance rate" value={pct(summary.attendanceRate)} note="Viewers / registrations" />
+            <MetricCard label="Average watch time" value={formatWatchDuration(summary.averageWatchTimeSeconds)} note="Verified seconds / viewers" />
+            <MetricCard label="Average % watched" value={pct(summary.averagePercentWatched)} note="Verified seconds / (viewers x recording length)" />
+            <MetricCard label="Verified completions" value={summary.completions} note="At least 90% unique verified coverage" />
+            <MetricCard label="Completion rate" value={pct(summary.completionRate)} note="Completions / viewers" />
+            <MetricCard label="CTA reached" value={summary.ctaReached} note="Viewers with verified playback past CTA time" />
+            <MetricCard label="CTA clicked" value={summary.ctaClicks} note="Of viewers who reached the CTA" />
+            <MetricCard label="CTA conversion rate" value={pct(summary.ctaConversionRate)} note="Clicked / reached" />
             <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
             <MetricCard label="Verified playback coverage" value={formatWatchDuration(summary.totalWatchTimeSeconds)} />
-            <MetricCard label="Average verified coverage" value={formatWatchDuration(summary.averageWatchTimeSeconds)} />
           </div>
         </section>
 
