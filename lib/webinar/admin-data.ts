@@ -1,13 +1,12 @@
 import { webinarConfig } from '@/config/webinar'
 import {
-  createPlaybackTimeline,
-  formatPlaybackTime,
+  createPlaybackIntervals,
+  hasPlaybackCoverageInRange,
   getPlaybackCoverageOffset,
   getPlaybackCoverageSeconds,
   getFurthestCoveredSecond,
   hasPlaybackCoverage,
   isPlaybackCoverageComplete,
-  isPlaybackSecondCovered,
 } from '@/lib/webinar/playback-coverage'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -25,6 +24,7 @@ export type WebinarLead = {
   ctaReached: boolean
   clickedCta: boolean
   watchTimeSeconds: number
+  percentWatched: number
   lastWatchedSecond: number
   deviceType: string
   pollAnswers: string
@@ -56,8 +56,9 @@ export type WebinarAdminSummary = {
 }
 
 export type WebinarRetentionPoint = {
-  playbackTimeSeconds: number
-  playbackTime: string
+  intervalStartSeconds: number
+  intervalEndSeconds: number
+  intervalLabel: string
   viewerCount: number
   eligibleViewerCount: number
   retentionRate: number | null
@@ -104,16 +105,21 @@ export async function isWebinarAdmin(email: string) {
   return Boolean(data)
 }
 
-export async function getWebinarAdminData() {
+export type WebinarDateRange = { fromIso?: string; toIso?: string }
+
+export async function getWebinarAdminData(range: WebinarDateRange = {}) {
   const supabase = createServiceClient()
+  let leadsQuery = supabase
+    .from('webinar_leads')
+    .select(
+      'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, cta_clicked_at, device_type, playback_coverage',
+    )
+    .order('created_at', { ascending: false })
+  if (range.fromIso) leadsQuery = leadsQuery.gte('created_at', range.fromIso)
+  if (range.toIso) leadsQuery = leadsQuery.lt('created_at', range.toIso)
 
   const [leadsResult, pollsResult] = await Promise.all([
-    supabase
-      .from('webinar_leads')
-      .select(
-        'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, cta_clicked_at, device_type, playback_coverage',
-      )
-      .order('created_at', { ascending: false }),
+    leadsQuery,
     supabase
       .from('webinar_poll_responses')
       .select('lead_id, poll_id, selected_answer, created_at')
@@ -126,7 +132,14 @@ export async function getWebinarAdminData() {
   }
 
   const leadRows = (leadsResult.data ?? []) as LeadRow[]
-  const pollRows = (pollsResult.data ?? []) as PollRow[]
+  const coverageByLeadId = new Map(leadRows.map((row) => [row.id, row.playback_coverage]))
+  const pollSlot = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, webinarConfig.durationSeconds)
+  // Only responses from registrants in the selected range with verified current-recording playback count.
+  const pollRows = ((pollsResult.data ?? []) as PollRow[]).filter(
+    (row) =>
+      coverageByLeadId.has(row.lead_id) &&
+      hasPlaybackCoverage(coverageByLeadId.get(row.lead_id) ?? null, pollSlot, webinarConfig.durationSeconds),
+  )
   const answersByLeadId = new Map<string, string[]>()
   for (const row of pollRows) {
     answersByLeadId.set(row.lead_id, [...(answersByLeadId.get(row.lead_id) ?? []), row.selected_answer])
@@ -154,6 +167,7 @@ export async function getWebinarAdminData() {
       ctaReached,
       clickedCta: ctaReached && row.cta_clicked_at !== null,
       watchTimeSeconds: coverageSeconds,
+      percentWatched: Math.round((coverageSeconds / durationSeconds) * 1000) / 10,
       lastWatchedSecond: getFurthestCoveredSecond(row.playback_coverage, coverageOffset, durationSeconds),
       deviceType: row.device_type ?? 'Not recorded',
       pollAnswers: (answersByLeadId.get(row.id) ?? []).join('; '),
@@ -181,20 +195,18 @@ export async function getWebinarAdminData() {
     (sum, row) => sum + getPlaybackCoverageSeconds(row.playback_coverage, coverageOffset, durationSeconds),
     0,
   )
-  const retention: WebinarRetentionPoint[] = createPlaybackTimeline(durationSeconds).map((playbackTimeSeconds) => {
-    const coverageSecond = playbackTimeSeconds === durationSeconds
-      ? Math.max(0, durationSeconds - 1)
-      : playbackTimeSeconds
+  const retention: WebinarRetentionPoint[] = createPlaybackIntervals(durationSeconds).map((interval) => {
     const viewerCount = viewerRows.filter((row) =>
-      isPlaybackSecondCovered(row.playback_coverage, coverageOffset, coverageSecond),
+      hasPlaybackCoverageInRange(row.playback_coverage, coverageOffset, interval.startSeconds, interval.endSeconds),
     ).length
 
     return {
-      playbackTimeSeconds,
-      playbackTime: formatPlaybackTime(playbackTimeSeconds),
+      intervalStartSeconds: interval.startSeconds,
+      intervalEndSeconds: interval.endSeconds,
+      intervalLabel: interval.label,
       viewerCount,
       eligibleViewerCount: viewerRows.length,
-      retentionRate: viewerRows.length === 0 ? null : Math.round((viewerCount / viewerRows.length) * 100),
+      retentionRate: viewerRows.length === 0 ? null : Math.round((viewerCount / viewerRows.length) * 1000) / 10,
     }
   })
 

@@ -31,6 +31,7 @@ const csvHeaders = [
   'Campaign',
   'Started webinar',
   'Completed webinar',
+  'Percent watched',
   'Watch time (seconds)',
   'Last watched second',
   'Device type',
@@ -65,6 +66,7 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       lead.campaign,
       yesNo(lead.startedWebinar),
       yesNo(lead.completedWebinar),
+      String(lead.percentWatched),
       String(lead.watchTimeSeconds),
       String(lead.lastWatchedSecond),
       lead.deviceType,
@@ -134,49 +136,47 @@ export function LeadsTable({ leads }: LeadsTableProps) {
       </p>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[1180px] text-left text-sm">
+        <table className="w-full min-w-[1100px] text-left text-xs leading-tight">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th scope="col" className="px-4 py-3 font-semibold">First name</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Last name</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Email</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Registered</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Source</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Campaign</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Started</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Completed</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Watch time</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Last watched</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Device</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Clicked CTA</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Consent</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Poll answers</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Name</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Email</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Registered</th>
+              <th scope="col" className="px-3 py-2 font-semibold">% watched</th>
+              <th scope="col" className="px-3 py-2 font-semibold">CTA reached</th>
+              <th scope="col" className="px-3 py-2 font-semibold">CTA clicked</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Started</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Completed</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Watch time</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Device</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Source / campaign</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Consent</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Poll answers</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visibleLeads.length === 0 ? (
               <tr>
-                <td colSpan={14} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={13} className="px-3 py-6 text-center text-slate-500">
                   No registrations match your search or filter.
                 </td>
               </tr>
             ) : (
               visibleLeads.map((lead) => (
                 <tr key={lead.id} className="text-slate-800">
-                  <td className="px-4 py-3">{lead.firstName}</td>
-                  <td className="px-4 py-3">{lead.lastName}</td>
-                  <td className="px-4 py-3">{lead.email}</td>
-                  <td className="px-4 py-3 tabular-nums">{lead.createdAt.slice(0, 10)}</td>
-                  <td className="px-4 py-3">{lead.source || '—'}</td>
-                  <td className="px-4 py-3">{lead.campaign || '—'}</td>
-                  <td className="px-4 py-3">{yesNo(lead.startedWebinar)}</td>
-                  <td className="px-4 py-3">{yesNo(lead.completedWebinar)}</td>
-                  <td className="px-4 py-3 tabular-nums">{formatWatchDuration(lead.watchTimeSeconds)}</td>
-                  <td className="px-4 py-3 tabular-nums">{formatWatchDuration(lead.lastWatchedSecond)}</td>
-                  <td className="px-4 py-3">{lead.deviceType}</td>
-                  <td className="px-4 py-3">{yesNo(lead.clickedCta)}</td>
-                  <td className="px-4 py-3">{yesNo(lead.marketingConsent)}</td>
-                  <td className="px-4 py-3">{lead.pollAnswers || '—'}</td>
+                  <td className="px-3 py-1.5 font-medium">{lead.firstName} {lead.lastName}</td>
+                  <td className="px-3 py-1.5">{lead.email}</td>
+                  <td className="px-3 py-1.5 tabular-nums">{lead.createdAt.slice(0, 10)}</td>
+                  <td className="px-3 py-1.5 font-medium tabular-nums">{lead.percentWatched}%</td>
+                  <td className="px-3 py-1.5">{yesNo(lead.ctaReached)}</td>
+                  <td className="px-3 py-1.5">{yesNo(lead.clickedCta)}</td>
+                  <td className="px-3 py-1.5">{yesNo(lead.startedWebinar)}</td>
+                  <td className="px-3 py-1.5">{yesNo(lead.completedWebinar)}</td>
+                  <td className="px-3 py-1.5 tabular-nums">{formatWatchDuration(lead.watchTimeSeconds)}</td>
+                  <td className="px-3 py-1.5">{lead.deviceType}</td>
+                  <td className="px-3 py-1.5">{[lead.source, lead.campaign].filter(Boolean).join(' / ') || '—'}</td>
+                  <td className="px-3 py-1.5">{yesNo(lead.marketingConsent)}</td>
+                  <td className="px-3 py-1.5">{lead.pollAnswers || '—'}</td>
                 </tr>
               ))
             )}

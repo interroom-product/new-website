@@ -17,7 +17,33 @@ export const metadata: Metadata = {
 
 const pct = (value: number | null) => (value === null ? 'N/A' : `${value}%`)
 
-export default async function NextPlayAdminPage() {
+type SearchParams = Promise<{ range?: string; from?: string; to?: string }>
+
+const DAY_MS = 86_400_000
+const presets = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: 'all', label: 'All time' },
+]
+
+// Ranges use UTC calendar days; `toIso` is exclusive.
+function resolveRange(params: { range?: string; from?: string; to?: string }) {
+  const startOfToday = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z').getTime()
+  const isDate = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)))
+  if (params.range === 'today') return { range: 'today', label: 'Today (UTC)', fromIso: new Date(startOfToday).toISOString() }
+  if (params.range === '7d') return { range: '7d', label: 'Last 7 days (UTC)', fromIso: new Date(startOfToday - 6 * DAY_MS).toISOString() }
+  if (params.range === '30d') return { range: '30d', label: 'Last 30 days (UTC)', fromIso: new Date(startOfToday - 29 * DAY_MS).toISOString() }
+  if (params.range === 'custom' && (isDate(params.from) || isDate(params.to))) {
+    const fromIso = isDate(params.from) ? `${params.from}T00:00:00.000Z` : undefined
+    const toIso = isDate(params.to) ? new Date(Date.parse(`${params.to}T00:00:00.000Z`) + DAY_MS).toISOString() : undefined
+    return { range: 'custom', label: `${isDate(params.from) ? params.from : 'start'} to ${isDate(params.to) ? params.to : 'today'} (UTC)`, fromIso, toIso }
+  }
+  return { range: 'all', label: 'All time' } as { range: string; label: string; fromIso?: string; toIso?: string }
+}
+
+export default async function NextPlayAdminPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams
   const supabaseConfig = {
     supabaseUrl: process.env.NEXTPLAY_SUPABASE_URL!,
     supabaseAnonKey: process.env.NEXTPLAY_SUPABASE_ANON_KEY!,
@@ -49,7 +75,8 @@ export default async function NextPlayAdminPage() {
     )
   }
 
-  const { leads, pollResponses, polls, summary, retention, devices } = await getWebinarAdminData()
+  const selected = resolveRange(params)
+  const { leads, pollResponses, polls, summary, retention, devices } = await getWebinarAdminData({ fromIso: selected.fromIso, toIso: selected.toIso })
 
   return (
     <AdminShell>
@@ -61,6 +88,37 @@ export default async function NextPlayAdminPage() {
           </div>
           <SignOutButton {...supabaseConfig} />
         </div>
+
+        <form method="get" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-slate-900">Registration date</span>
+            {presets.map((preset) => (
+              <a
+                key={preset.value}
+                href={`?range=${preset.value}`}
+                aria-current={selected.range === preset.value ? 'true' : undefined}
+                className={`rounded-md border px-3 py-1.5 font-medium ${selected.range === preset.value ? 'border-violet-700 bg-violet-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+              >
+                {preset.label}
+              </a>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="range" value="custom" />
+            <label className="flex flex-col gap-1 text-slate-600">
+              From
+              <input type="date" name="from" defaultValue={params.range === 'custom' ? params.from : ''} className="h-9 rounded-md border border-slate-300 px-2 text-slate-900" />
+            </label>
+            <label className="flex flex-col gap-1 text-slate-600">
+              To
+              <input type="date" name="to" defaultValue={params.range === 'custom' ? params.to : ''} className="h-9 rounded-md border border-slate-300 px-2 text-slate-900" />
+            </label>
+            <button type="submit" className="h-9 rounded-md border px-3 font-medium border-slate-300 text-slate-700 hover:bg-slate-50">Apply custom dates</button>
+          </div>
+          <p className="text-slate-600">
+            Showing registrations: <strong>{selected.label}</strong>. All metrics, charts, the table, and CSV export use this range; percentages use the denominators noted on each card.
+          </p>
+        </form>
 
         <section aria-labelledby="metrics-heading" className="flex flex-col gap-4">
           <h2 id="metrics-heading" className="sr-only">
@@ -78,7 +136,7 @@ export default async function NextPlayAdminPage() {
             <MetricCard label="CTA reach rate (inferred)" value={pct(summary.ctaReachRate)} note="Unique viewers who reached CTA / unique attendees" />
             <MetricCard label="CTA clicked" value={summary.ctaClicks} note="Unique clickers among viewers who reached the CTA" />
             <MetricCard label="CTA click-through rate" value={pct(summary.ctaConversionRate)} note="Unique CTA clickers / unique viewers who reached CTA. Not booked calls" />
-            <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
+            <MetricCard label="Total poll respondents" value={summary.pollRespondents} note="Unique registrants with verified current-recording playback who answered a poll" />
             <MetricCard label="Verified playback coverage" value={formatWatchDuration(summary.totalWatchTimeSeconds)} />
           </div>
         </section>
