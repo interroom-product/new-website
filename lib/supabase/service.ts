@@ -7,8 +7,8 @@ import { createClient } from '@supabase/supabase-js'
 const NEXTPLAY_SUPABASE_PROJECT_REF = 'umgkdkunpdlnxboujhkx'
 
 export function createServiceClient() {
-  const supabaseUrl = process.env.NEXTPLAY_SUPABASE_URL
-  const supabaseKey = process.env.NEXTPLAY_SUPABASE_SERVICE_ROLE_KEY
+  const supabaseUrl = process.env.NEXTPLAY_SUPABASE_URL ?? process.env.SUPABASE_URL
+  const supabaseKey = process.env.NEXTPLAY_SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
   let configuredProjectRef = ''
   try {
     const parsedUrl = new URL(supabaseUrl ?? '')
