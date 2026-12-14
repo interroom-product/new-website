@@ -2,7 +2,11 @@ import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getWebinarRelease, type WebinarRecordingVersion } from '@/config/webinar'
-import { getFurthestCoveredSecond, getPlaybackCoverageOffset } from '@/lib/webinar/playback-coverage'
+import {
+  getFurthestCoveredSecond,
+  getPlaybackCoverageOffset,
+  getPlaybackCoverageSeconds,
+} from '@/lib/webinar/playback-coverage'
 
 export const WEBINAR_SESSION_COOKIE = 'interroom_webinar_session'
 export const WEBINAR_SESSION_EXPIRED_MESSAGE = 'Your viewing session has expired. Please register again.'
@@ -71,7 +75,7 @@ export async function getWebinarLead(): Promise<WebinarLead | null> {
 
   const { data, error } = await createServiceClient()
     .from('webinar_leads')
-    .select('id, scheduled_start_at, watch_time_seconds, playback_coverage')
+    .select('id, scheduled_start_at, playback_coverage')
     .eq('session_token_hash', hashSessionToken(token))
     .maybeSingle()
 
@@ -94,7 +98,7 @@ export async function getWebinarLead(): Promise<WebinarLead | null> {
   return {
     id: data.id,
     scheduledStartAt: data.scheduled_start_at,
-    watchTimeSeconds: data.watch_time_seconds ?? 0,
+    watchTimeSeconds: getPlaybackCoverageSeconds(data.playback_coverage, coverageOffset, release.durationSeconds),
     lastWatchedSecond: getFurthestCoveredSecond(data.playback_coverage, coverageOffset, release.durationSeconds),
     recordingVersion,
     answeredPollIds: (pollResponses ?? []).map((response) => response.poll_id),

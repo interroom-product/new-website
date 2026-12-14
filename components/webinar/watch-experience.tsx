@@ -43,21 +43,31 @@ export function WatchExperience({
   const furthestMediaSecondRef = useRef(initialLastWatchedSecond)
 
   function flushWatchProgress() {
-    const totalWatchTime = Math.floor(watchedSecondsRef.current)
+    const previousSubmittedWatchTime = lastSubmittedWatchTimeRef.current
+    const totalWatchTime = Math.min(Math.floor(watchedSecondsRef.current), release.durationSeconds)
     const startSecond = pendingCoverageStartRef.current
     const endSecond = pendingCoverageEndRef.current
-    if (totalWatchTime <= lastSubmittedWatchTimeRef.current && (startSecond === null || endSecond === null)) return
+    if (totalWatchTime <= lastSubmittedWatchTimeRef.current && (startSecond === null || endSecond === null)) {
+      return Promise.resolve(true)
+    }
 
     lastSubmittedWatchTimeRef.current = Math.max(lastSubmittedWatchTimeRef.current, totalWatchTime)
     pendingCoverageStartRef.current = null
     pendingCoverageEndRef.current = null
-    void recordWatchProgress(
+    return recordWatchProgress(
       totalWatchTime,
       furthestMediaSecondRef.current,
       startSecond !== null && endSecond !== null && endSecond > startSecond
         ? { startSecond, endSecond }
         : undefined,
-    )
+    ).then((saved) => {
+      if (!saved) {
+        pendingCoverageStartRef.current = startSecond
+        pendingCoverageEndRef.current = endSecond
+        lastSubmittedWatchTimeRef.current = previousSubmittedWatchTime
+      }
+      return saved
+    })
   }
 
   function addVerifiedInterval(startSecond: number, endSecond: number) {
@@ -90,18 +100,23 @@ export function WatchExperience({
     void recordEngagement('started')
   }
 
-  function handleEnded(seconds: number) {
+  async function handleEnded(seconds: number) {
     if (hasCompletedRef.current || seconds < release.durationSeconds - 2) return
     hasCompletedRef.current = true
-    flushWatchProgress()
-    trackWebinarEvent('webinar_completed')
-    void recordEngagement('completed')
+    const progressSaved = await flushWatchProgress()
+    const completionSaved = progressSaved && await recordEngagement('completed')
+    if (completionSaved) {
+      trackWebinarEvent('webinar_completed')
+      return
+    }
+    hasCompletedRef.current = false
   }
 
   function handleTimeUpdate(seconds: number, isActivePlayback: boolean) {
+    const isVisible = document.visibilityState === 'visible'
     const nowSeconds = performance.now() / 1000
     const previous = lastMediaSampleRef.current
-    if (!isActivePlayback) {
+    if (!isActivePlayback || !isVisible) {
       lastMediaSampleRef.current = null
       flushWatchProgress()
     } else if (previous) {

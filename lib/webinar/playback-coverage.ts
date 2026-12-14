@@ -31,6 +31,29 @@ export function hasPlaybackCoverage(coverage: string | null, offset: number, dur
   return coverage.slice(offset, offset + durationSeconds).includes('1')
 }
 
+export function getPlaybackCoverageSeconds(coverage: string | null, offset: number, durationSeconds: number) {
+  if (!coverage || durationSeconds < 1) return 0
+  let coveredSeconds = 0
+  const end = Math.min(coverage.length, offset + durationSeconds)
+  for (let index = Math.max(0, offset); index < end; index += 1) {
+    if (coverage[index] === '1') coveredSeconds += 1
+  }
+  return coveredSeconds
+}
+
+export function isPlaybackCoverageComplete(coverage: string | null, offset: number, durationSeconds: number) {
+  return getPlaybackCoverageSeconds(coverage, offset, durationSeconds) >= Math.ceil(durationSeconds * 0.9)
+}
+
+export function getFirstCoveredPlaybackSecond(coverage: string | null, offset: number, durationSeconds: number) {
+  if (!coverage || durationSeconds < 1) return null
+  const end = Math.min(coverage.length, offset + durationSeconds)
+  for (let index = Math.max(0, offset); index < end; index += 1) {
+    if (coverage[index] === '1') return index - offset
+  }
+  return null
+}
+
 export function getFurthestCoveredSecond(coverage: string | null, offset: number, durationSeconds: number) {
   if (!coverage || durationSeconds < 1) return 0
   return Math.max(0, coverage.slice(offset, offset + durationSeconds).lastIndexOf('1'))

@@ -3,7 +3,11 @@ import {
   createPlaybackTimeline,
   formatPlaybackTime,
   getPlaybackCoverageOffset,
+  getPlaybackCoverageSeconds,
+  getFirstCoveredPlaybackSecond,
+  getFurthestCoveredSecond,
   hasPlaybackCoverage,
+  isPlaybackCoverageComplete,
   isPlaybackSecondCovered,
 } from '@/lib/webinar/playback-coverage'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -49,9 +53,8 @@ export type WebinarRetentionPoint = {
   playbackTimeSeconds: number
   playbackTime: string
   viewerCount: number
+  eligibleViewerCount: number
   retentionRate: number | null
-  previousViewerCount: number
-  previousRetentionRate: number | null
 }
 
 export type WebinarDevicePoint = {
@@ -69,11 +72,7 @@ type LeadRow = {
   utm_source: string | null
   utm_campaign: string | null
   marketing_consent: boolean
-  webinar_started_at: string | null
-  webinar_completed_at: string | null
   cta_clicked_at: string | null
-  watch_time_seconds: number | null
-  last_watched_second: number | null
   device_type: string | null
   playback_coverage: string | null
 }
@@ -106,7 +105,7 @@ export async function getWebinarAdminData() {
     supabase
       .from('webinar_leads')
       .select(
-        'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, webinar_started_at, webinar_completed_at, cta_clicked_at, watch_time_seconds, last_watched_second, device_type, playback_coverage',
+        'id, first_name, last_name, email, created_at, utm_source, utm_campaign, marketing_consent, cta_clicked_at, device_type, playback_coverage',
       )
       .order('created_at', { ascending: false }),
     supabase
@@ -127,23 +126,29 @@ export async function getWebinarAdminData() {
     answersByLeadId.set(row.lead_id, [...(answersByLeadId.get(row.lead_id) ?? []), row.selected_answer])
   }
 
-  const leads: WebinarLead[] = leadRows.map((row) => ({
-    id: row.id,
-    firstName: row.first_name,
-    lastName: row.last_name,
-    email: row.email,
-    createdAt: row.created_at,
-    source: row.utm_source ?? '',
-    campaign: row.utm_campaign ?? '',
-    marketingConsent: row.marketing_consent,
-    startedWebinar: row.webinar_started_at !== null,
-    completedWebinar: row.webinar_completed_at !== null,
-    clickedCta: row.cta_clicked_at !== null,
-    watchTimeSeconds: row.watch_time_seconds ?? 0,
-    lastWatchedSecond: row.last_watched_second ?? 0,
-    deviceType: row.device_type ?? 'Not recorded',
-    pollAnswers: (answersByLeadId.get(row.id) ?? []).join('; '),
-  }))
+  const durationSeconds = webinarConfig.durationSeconds
+  const coverageOffset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
+  const leads: WebinarLead[] = leadRows.map((row) => {
+    const coverageSeconds = getPlaybackCoverageSeconds(row.playback_coverage, coverageOffset, durationSeconds)
+    const hasCurrentPlayback = coverageSeconds > 0
+    return {
+      id: row.id,
+      firstName: row.first_name,
+      lastName: row.last_name,
+      email: row.email,
+      createdAt: row.created_at,
+      source: row.utm_source ?? '',
+      campaign: row.utm_campaign ?? '',
+      marketingConsent: row.marketing_consent,
+      startedWebinar: hasCurrentPlayback,
+      completedWebinar: isPlaybackCoverageComplete(row.playback_coverage, coverageOffset, durationSeconds),
+      clickedCta: row.cta_clicked_at !== null,
+      watchTimeSeconds: coverageSeconds,
+      lastWatchedSecond: getFurthestCoveredSecond(row.playback_coverage, coverageOffset, durationSeconds),
+      deviceType: row.device_type ?? 'Not recorded',
+      pollAnswers: (answersByLeadId.get(row.id) ?? []).join('; '),
+    }
+  })
 
   const leadById = new Map(leads.map((lead) => [lead.id, lead]))
   const pollResponses: WebinarPollResponse[] = pollRows.flatMap((row) => {
@@ -161,49 +166,29 @@ export async function getWebinarAdminData() {
     ]
   })
 
-  const viewerRows = leadRows.filter((row) => row.webinar_started_at !== null)
-  const totalWatchTimeSeconds = viewerRows.reduce((sum, row) => sum + (row.watch_time_seconds ?? 0), 0)
-  const durationSeconds = webinarConfig.durationSeconds
-  const coverageOffset = getPlaybackCoverageOffset(webinarConfig.video.analyticsSlot, durationSeconds)
-  const previousDurationSeconds = 60 * 60
-  const previousCoverageOffset = getPlaybackCoverageOffset(0, previousDurationSeconds)
-  const retentionViewerRows = leadRows.filter((row) =>
-    hasPlaybackCoverage(row.playback_coverage, coverageOffset, durationSeconds),
+  const viewerRows = leadRows.filter((row) => hasPlaybackCoverage(row.playback_coverage, coverageOffset, durationSeconds))
+  const totalWatchTimeSeconds = viewerRows.reduce(
+    (sum, row) => sum + getPlaybackCoverageSeconds(row.playback_coverage, coverageOffset, durationSeconds),
+    0,
   )
-  const previousRetentionViewerRows = leadRows.filter((row) =>
-    hasPlaybackCoverage(row.playback_coverage, previousCoverageOffset, previousDurationSeconds),
-  )
-  const timeline = [...new Set([
-    ...createPlaybackTimeline(durationSeconds),
-    ...createPlaybackTimeline(previousDurationSeconds),
-  ])].sort((first, second) => first - second)
-  const retention: WebinarRetentionPoint[] = timeline.map((playbackTimeSeconds) => {
+  const retention: WebinarRetentionPoint[] = createPlaybackTimeline(durationSeconds).map((playbackTimeSeconds) => {
     const coverageSecond = playbackTimeSeconds === durationSeconds
       ? Math.max(0, durationSeconds - 1)
       : playbackTimeSeconds
-    const previousCoverageSecond = playbackTimeSeconds === previousDurationSeconds
-      ? Math.max(0, previousDurationSeconds - 1)
-      : playbackTimeSeconds
-    const viewerCount = playbackTimeSeconds > durationSeconds ? 0 : retentionViewerRows.filter((row) =>
+    const eligibleViewers = viewerRows.filter((row) => {
+      const firstWatchedSecond = getFirstCoveredPlaybackSecond(row.playback_coverage, coverageOffset, durationSeconds)
+      return firstWatchedSecond !== null && firstWatchedSecond <= coverageSecond
+    })
+    const viewerCount = eligibleViewers.filter((row) =>
       isPlaybackSecondCovered(row.playback_coverage, coverageOffset, coverageSecond),
-    ).length
-    const previousViewerCount = playbackTimeSeconds > previousDurationSeconds ? 0 : previousRetentionViewerRows.filter((row) =>
-      isPlaybackSecondCovered(row.playback_coverage, previousCoverageOffset, previousCoverageSecond),
     ).length
 
     return {
       playbackTimeSeconds,
       playbackTime: formatPlaybackTime(playbackTimeSeconds),
       viewerCount,
-      retentionRate: playbackTimeSeconds > durationSeconds
-        ? null
-        : retentionViewerRows.length === 0 ? 0 : Math.round((viewerCount / retentionViewerRows.length) * 100),
-      previousViewerCount,
-      previousRetentionRate: playbackTimeSeconds > previousDurationSeconds
-        ? null
-        : previousRetentionViewerRows.length === 0
-          ? 0
-          : Math.round((previousViewerCount / previousRetentionViewerRows.length) * 100),
+      eligibleViewerCount: eligibleViewers.length,
+      retentionRate: eligibleViewers.length === 0 ? null : Math.round((viewerCount / eligibleViewers.length) * 100),
     }
   })
 

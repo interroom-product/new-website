@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { engagementSchema } from '@/lib/webinar/schemas'
 import { getWebinarRelease } from '@/config/webinar'
-import { getPlaybackCoverageOffset } from '@/lib/webinar/playback-coverage'
+import {
+  getPlaybackCoverageOffset,
+  isPlaybackCoverageComplete,
+} from '@/lib/webinar/playback-coverage'
 import {
   WEBINAR_SESSION_EXPIRED_MESSAGE,
   getWebinarLeadId,
@@ -64,14 +67,8 @@ export async function POST(request: Request) {
 
     const { error } = await supabase
       .from('webinar_leads')
-      .update({
-        watch_time_seconds: watchTimeSeconds,
-        last_watched_second: lastWatchedSecond,
-        device_type: deviceType,
-      })
+      .update({ device_type: deviceType })
       .eq('id', leadId)
-      .or(`watch_time_seconds.is.null,watch_time_seconds.lte.${watchTimeSeconds}`)
-      .or(`last_watched_second.is.null,last_watched_second.lte.${lastWatchedSecond}`)
 
     if (error) {
       console.error('[webinar] watch progress update failed', error.code)
@@ -81,6 +78,25 @@ export async function POST(request: Request) {
   }
 
   const column = engagementColumns[parsed.data.event]
+  if (parsed.data.event === 'completed') {
+    const sessionToken = await getWebinarSessionToken()
+    const release = getWebinarRelease(getWebinarRecordingVersionForToken(sessionToken))
+    const offset = getPlaybackCoverageOffset(release.video.analyticsSlot, release.durationSeconds)
+    const { data: lead, error: coverageError } = await supabase
+      .from('webinar_leads')
+      .select('playback_coverage')
+      .eq('id', leadId)
+      .maybeSingle()
+
+    if (coverageError || !lead) {
+      console.error('[webinar] completion coverage lookup failed', coverageError?.code)
+      return NextResponse.json({ error: 'Unable to verify completion.' }, { status: 500 })
+    }
+    if (!isPlaybackCoverageComplete(lead.playback_coverage, offset, release.durationSeconds)) {
+      return NextResponse.json({ error: 'Playback coverage is below the completion threshold.' }, { status: 409 })
+    }
+  }
+
   const update = parsed.data.event === 'started'
     ? { [column]: new Date().toISOString(), device_type: deviceType }
     : { [column]: new Date().toISOString() }

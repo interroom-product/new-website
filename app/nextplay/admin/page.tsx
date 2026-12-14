@@ -66,12 +66,12 @@ export default async function NextPlayAdminPage() {
           </h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             <MetricCard label="Total registrations" value={summary.registrations} />
-            <MetricCard label="Total webinar viewers" value={summary.viewers} />
-            <MetricCard label="Total webinar completions" value={summary.completions} />
+            <MetricCard label="Unique viewers" value={summary.viewers} />
+            <MetricCard label="Verified completions" value={summary.completions} />
             <MetricCard label="Total CTA clicks" value={summary.ctaClicks} />
             <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
-            <MetricCard label="Total watch time" value={formatWatchDuration(summary.totalWatchTimeSeconds)} />
-            <MetricCard label="Average watch time" value={formatWatchDuration(summary.averageWatchTimeSeconds)} />
+            <MetricCard label="Verified playback coverage" value={formatWatchDuration(summary.totalWatchTimeSeconds)} />
+            <MetricCard label="Average verified coverage" value={formatWatchDuration(summary.averageWatchTimeSeconds)} />
           </div>
         </section>
 
