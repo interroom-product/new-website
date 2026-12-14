@@ -47,6 +47,18 @@ function zonedWallClockToUtcMs(wallClockMs: number) {
   return utcMs
 }
 
+/** UTC instant of local midnight in the configured time zone, `dayOffset` calendar days from the local day containing `nowMs`. */
+export function getZonedDayStartMs(nowMs: number, dayOffset = 0) {
+  const wall = new Date(zonedWallClockMs(nowMs))
+  return zonedWallClockToUtcMs(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate() + dayOffset))
+}
+
+/** UTC instant of local midnight in the configured time zone for a `YYYY-MM-DD` date, shifted by `dayOffset` days. */
+export function getZonedDateStartMs(date: string, dayOffset = 0) {
+  const [year, month, day] = date.split('-').map(Number)
+  return zonedWallClockToUtcMs(Date.UTC(year, month - 1, day + dayOffset))
+}
+
 /** Upcoming session start times in UTC milliseconds: the next 30-minute boundary plus the next daily Eastern slots. */
 export function getUpcomingSessionStarts(nowMs: number): number[] {
   const earliestMs = nowMs + MIN_LEAD_MS

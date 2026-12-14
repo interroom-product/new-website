@@ -9,6 +9,7 @@ import { PollResults } from '@/components/admin/webinar/poll-results'
 import { SignOutButton } from '@/components/admin/webinar/sign-out-button'
 import { getWebinarAdminData, isWebinarAdmin } from '@/lib/webinar/admin-data'
 import { createClient } from '@/lib/supabase/server'
+import { getZonedDateStartMs, getZonedDayStartMs } from '@/lib/webinar/schedule'
 
 export const metadata: Metadata = {
   title: { absolute: 'Webinar Admin | InterRoom' },
@@ -19,7 +20,6 @@ const pct = (value: number | null) => (value === null ? 'N/A' : `${value}%`)
 
 type SearchParams = Promise<{ range?: string; from?: string; to?: string }>
 
-const DAY_MS = 86_400_000
 const presets = [
   { value: 'today', label: 'Today' },
   { value: '7d', label: 'Last 7 days' },
@@ -27,17 +27,18 @@ const presets = [
   { value: 'all', label: 'All time' },
 ]
 
-// Ranges use UTC calendar days; `toIso` is exclusive.
+// Ranges use America/New_York calendar days (DST-aware); `toIso` is exclusive.
 function resolveRange(params: { range?: string; from?: string; to?: string }) {
-  const startOfToday = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z').getTime()
+  const now = Date.now()
+  const dayStart = (offset: number) => new Date(getZonedDayStartMs(now, offset)).toISOString()
   const isDate = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)))
-  if (params.range === 'today') return { range: 'today', label: 'Today (UTC)', fromIso: new Date(startOfToday).toISOString() }
-  if (params.range === '7d') return { range: '7d', label: 'Last 7 days (UTC)', fromIso: new Date(startOfToday - 6 * DAY_MS).toISOString() }
-  if (params.range === '30d') return { range: '30d', label: 'Last 30 days (UTC)', fromIso: new Date(startOfToday - 29 * DAY_MS).toISOString() }
+  if (params.range === 'today') return { range: 'today', label: 'Today (ET)', fromIso: dayStart(0) }
+  if (params.range === '7d') return { range: '7d', label: 'Last 7 days (ET)', fromIso: dayStart(-6) }
+  if (params.range === '30d') return { range: '30d', label: 'Last 30 days (ET)', fromIso: dayStart(-29) }
   if (params.range === 'custom' && (isDate(params.from) || isDate(params.to))) {
-    const fromIso = isDate(params.from) ? `${params.from}T00:00:00.000Z` : undefined
-    const toIso = isDate(params.to) ? new Date(Date.parse(`${params.to}T00:00:00.000Z`) + DAY_MS).toISOString() : undefined
-    return { range: 'custom', label: `${isDate(params.from) ? params.from : 'start'} to ${isDate(params.to) ? params.to : 'today'} (UTC)`, fromIso, toIso }
+    const fromIso = isDate(params.from) ? new Date(getZonedDateStartMs(params.from!)).toISOString() : undefined
+    const toIso = isDate(params.to) ? new Date(getZonedDateStartMs(params.to!, 1)).toISOString() : undefined
+    return { range: 'custom', label: `${isDate(params.from) ? params.from : 'start'} to ${isDate(params.to) ? params.to : 'today'} (ET)`, fromIso, toIso }
   }
   return { range: 'all', label: 'All time' } as { range: string; label: string; fromIso?: string; toIso?: string }
 }
