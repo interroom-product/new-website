@@ -72,3 +72,19 @@ export function formatPlaybackTime(seconds: number) {
   const remainingSeconds = wholeSeconds % 60
   return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
 }
+
+export type PlaybackInterval = { startSeconds: number; endSeconds: number; label: string }
+
+export function createPlaybackIntervals(durationSeconds: number, intervalSeconds = 5 * 60): PlaybackInterval[] {
+  const intervals: PlaybackInterval[] = []
+  for (let start = 0; start < durationSeconds; start += intervalSeconds) {
+    const end = Math.min(start + intervalSeconds, durationSeconds)
+    intervals.push({ startSeconds: start, endSeconds: end, label: `${formatPlaybackTime(start)}–${formatPlaybackTime(end)}` })
+  }
+  return intervals
+}
+
+export function hasPlaybackCoverageInRange(coverage: string | null, offset: number, startSecond: number, endSecond: number) {
+  if (!coverage) return false
+  return coverage.slice(offset + startSecond, offset + endSecond).includes('1')
+}

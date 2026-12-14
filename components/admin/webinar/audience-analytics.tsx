@@ -2,8 +2,6 @@
 
 import {
   CartesianGrid,
-  Line,
-  LineChart,
   Bar,
   BarChart,
   XAxis,
@@ -17,8 +15,9 @@ import {
 } from '@/components/ui/chart'
 
 type RetentionPoint = {
-  playbackTimeSeconds: number
-  playbackTime: string
+  intervalStartSeconds: number
+  intervalEndSeconds: number
+  intervalLabel: string
   viewerCount: number
   eligibleViewerCount: number
   retentionRate: number | null
@@ -36,7 +35,7 @@ type AudienceAnalyticsProps = {
 }
 
 const retentionConfig = {
-  retentionRate: { label: 'Current recording', color: 'var(--chart-1)' },
+  retentionRate: { label: 'Unique viewers', color: 'var(--chart-1)' },
 } satisfies ChartConfig
 
 const deviceConfig = {
@@ -44,6 +43,9 @@ const deviceConfig = {
 } satisfies ChartConfig
 
 export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps) {
+  const activeDevices = devices.filter((device) => device.viewerCount > 0)
+  const chartDevices = activeDevices.length > 0 ? activeDevices : devices
+  const maxDeviceCount = Math.max(1, ...devices.map((device) => device.viewerCount))
   const uniqueViewerCount = Math.max(0, ...retention.map((point) => point.eligibleViewerCount))
 
   return (
@@ -59,54 +61,42 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
       <div className="grid gap-6 xl:grid-cols-2">
         <article className="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
           <div>
-            <h3 className="font-semibold text-slate-900">Audience retention</h3>
+            <h3 className="font-semibold text-slate-900">Audience Playback Coverage</h3>
             <p className="text-sm text-slate-600">
-              Denominator: {uniqueViewerCount.toLocaleString('en-US')} unique registrants with verified playback of the current recording. Each point is the share of them whose verified playback covers that timestamp; buffering, inactivity, hidden tabs, sync seeks, and duplicate simultaneous playback are excluded.</p>
+              Denominator: {uniqueViewerCount.toLocaleString('en-US')} unique registrants with verified playback of the current recording. Each bar is the share of them with at least one verified playback second in that five-minute interval (final interval ends at the recording length). Buffering, inactivity, hidden tabs, sync seeks, and duplicate simultaneous playback are excluded.
+            </p>
           </div>
-          <ChartContainer config={retentionConfig} className="h-64 w-full">
-            <LineChart data={retention} margin={{ top: 8, right: 12, left: 16, bottom: 16 }}>
+          <ChartContainer config={retentionConfig} className="h-72 w-full">
+            <BarChart data={retention} margin={{ top: 8, right: 12, left: 8, bottom: 8 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
-                type="number"
-                dataKey="playbackTimeSeconds"
-                domain={[0, retention.at(-1)?.playbackTimeSeconds ?? 0]}
-                ticks={retention.map((point) => point.playbackTimeSeconds)}
+                dataKey="intervalLabel"
                 tickLine={false}
                 axisLine={false}
                 tick={{ fontSize: 10 }}
-                tickFormatter={(value: number) => retention.find((point) => point.playbackTimeSeconds === value)?.playbackTime ?? ''}
-                label={{ value: 'Webinar Playback Time', position: 'insideBottom', offset: -12 }}
-                height={56}
+                interval={0}
+                angle={-35}
+                textAnchor="end"
+                height={64}
               />
               <YAxis
-                dataKey="retentionRate"
                 domain={[0, 100]}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value: number) => `${value}%`}
-                width={48}
-                label={{ value: 'Viewers Retained (%)', angle: -90, position: 'insideLeft' }}
+                width={44}
               />
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    formatter={(_value, _name, item) =>
-                      `${Number(item.payload.viewerCount).toLocaleString('en-US')} unique viewers · ${Number(item.payload.eligibleViewerCount).toLocaleString('en-US')} eligible · ${_value == null ? '—' : `${Number(_value).toLocaleString('en-US')}%`}`
+                    formatter={(value, _name, item) =>
+                      `${Number(item.payload.viewerCount).toLocaleString('en-US')} of ${Number(item.payload.eligibleViewerCount).toLocaleString('en-US')} unique viewers · ${value == null ? '—' : `${Number(value).toLocaleString('en-US')}%`}`
                     }
-                    labelFormatter={(value) => retention.find((point) => point.playbackTimeSeconds === Number(value))?.playbackTime ?? ''}
                   />
                 }
               />
-              <Line
-                type="linear"
-                dataKey="retentionRate"
-                stroke="var(--color-retentionRate)"
-                strokeWidth={3}
-                dot={{ r: 3, fill: 'var(--color-retentionRate)' }}
-                activeDot={{ r: 5 }}
-                connectNulls={false}
-              />
-            </LineChart>
+              <Bar dataKey="retentionRate" fill="var(--color-retentionRate)" radius={[4, 4, 0, 0]} />
+            </BarChart>
           </ChartContainer>
           {retention.every((point) => point.eligibleViewerCount === 0) && (
             <p className="text-sm text-slate-500">Viewer retention will appear after playback begins.</p>
@@ -119,9 +109,9 @@ export function AudienceAnalytics({ retention, devices }: AudienceAnalyticsProps
             <p className="text-sm text-slate-600">Device category detected when playback progress is recorded</p>
           </div>
           <ChartContainer config={deviceConfig} className="h-64 w-full">
-            <BarChart data={devices} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
+            <BarChart data={chartDevices} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
               <CartesianGrid horizontal={false} strokeDasharray="3 3" />
-              <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+              <XAxis type="number" domain={[0, maxDeviceCount]} allowDecimals={false} tickLine={false} axisLine={false} />
               <YAxis
                 type="category"
                 dataKey="deviceType"
