@@ -74,9 +74,10 @@ export default async function NextPlayAdminPage() {
             <MetricCard label="Average % watched" value={pct(summary.averagePercentWatched)} note="Verified seconds / (viewers x recording length)" />
             <MetricCard label="Verified completions" value={summary.completions} note="At least 90% unique verified coverage" />
             <MetricCard label="Completion rate" value={pct(summary.completionRate)} note="Completions / viewers" />
-            <MetricCard label="CTA reached" value={summary.ctaReached} note="Viewers with verified playback past CTA time" />
-            <MetricCard label="CTA clicked" value={summary.ctaClicks} note="Of viewers who reached the CTA" />
-            <MetricCard label="CTA conversion rate" value={pct(summary.ctaConversionRate)} note="Clicked / reached" />
+            <MetricCard label="CTA reached (inferred)" value={summary.ctaReached} note="Inferred from verified playback past CTA time; not a recorded impression" />
+            <MetricCard label="CTA reach rate (inferred)" value={pct(summary.ctaReachRate)} note="Unique viewers who reached CTA / unique attendees" />
+            <MetricCard label="CTA clicked" value={summary.ctaClicks} note="Unique clickers among viewers who reached the CTA" />
+            <MetricCard label="CTA click-through rate" value={pct(summary.ctaConversionRate)} note="Unique CTA clickers / unique viewers who reached CTA. Not booked calls" />
             <MetricCard label="Total poll respondents" value={summary.pollRespondents} />
             <MetricCard label="Verified playback coverage" value={formatWatchDuration(summary.totalWatchTimeSeconds)} />
           </div>
